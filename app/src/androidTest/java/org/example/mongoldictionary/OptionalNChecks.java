@@ -72,15 +72,33 @@ final class OptionalNChecks {
             VerticalTextView.Piece s1 = findPiece(def, "①", 0);
             VerticalTextView.Piece s2 = findPiece(def, "②", 0);
             VerticalTextView.Piece s3 = findPiece(def, "③", 0);
+            check(pos1 != null && pos1Close != null && s1 != null && s2 != null && s3 != null, "Missing numu noun senses");
             VerticalTextView.Piece pos2 = findPiece(def, "〔", s3.start + 1);
+            check(pos2 != null, "Missing measure-word section");
+            VerticalTextView.Piece pos2Close = findPiece(def, "〕", pos2.start + 1);
             VerticalTextView.Piece bow = findPiece(def, "弓", pos2.start + 1);
-            check(pos1 != null && pos1Close != null && s1 != null && s2 != null && s3 != null && pos2 != null && bow != null, "Missing numu pieces");
-            check(pos1.x == pos1Close.x || Math.abs(pos1.x - pos1Close.x) < 12f, "POS tag must stay in one column");
-            check(s1.x > pos1Close.x && s2.x > s1.x && s3.x > s2.x && pos2.x > s3.x && bow.x > pos2.x,
-                    "Expected POS column separated from parallel senses");
-            check(Math.abs(s1.y - s2.y) < 1f && Math.abs(s2.y - s3.y) < 1f && Math.abs(s1.y - bow.y) < 1f,
-                    "Numbered senses and post-POS column must align at top");
-            check((pos2.x - s3.x) > (s2.x - s1.x), "Expected wider gap before new POS section");
+            check(pos2Close != null && bow != null, "Missing measure-word content");
+            // Compact layout binds a POS tag to its first sense. Short senses can share a column.
+            check(sameColumn(pos1, pos1Close) && sameColumn(pos1Close, s1)
+                    && s1.y >= pos1Close.y + pos1Close.advance, "Noun tag must lead the first sense");
+            check(sameColumn(pos2, pos2Close) && sameColumn(pos2Close, bow)
+                    && bow.y >= pos2Close.y + pos2Close.advance, "Measure-word tag must lead its definition");
+            for (VerticalTextView.Piece marker : new VerticalTextView.Piece[]{s2, s3}) {
+                // Separating spaces keep source offsets but have no laid-out coordinates.
+                int prior = def.pieces.indexOf(marker) - 1;
+                while (prior >= 0 && def.pieces.get(prior).text.trim().isEmpty()) prior--;
+                check(prior >= 0, "Missing preceding sense");
+                VerticalTextView.Piece previous = def.pieces.get(prior);
+                if (sameColumn(previous, marker)) {
+                    check(marker.y > previous.y + previous.advance, "Compact sense needs vertical spacing");
+                } else {
+                    check(marker.x > previous.x && Math.abs(marker.y - pos1.y) < 1f, "New sense column must start at the top");
+                }
+            }
+            VerticalTextView.Piece arc = findPiece(def, "弧", s3.start + 1);
+            check(arc != null && pos2.x > arc.x && Math.abs(pos2.y - pos1.y) < 1f, "New POS must start in its own column");
+            float gap = (Float)field(def, "gap");
+            check(pos2.x - (arc.x + arc.breadth) > gap, "Expected wider gap before new POS section");
             screenshot(host, host.getWindow().getDecorView(), "numu-layout-detail.png");
         });
 
@@ -102,6 +120,10 @@ final class OptionalNChecks {
             check(text(host.root, "[\u028A\u02D0], [u\u02D0]") != null, "Exclamatory uu must show dual IPA");
             screenshot(host, host.getWindow().getDecorView(), "uu-detail.png");
         });
+    }
+
+    private static boolean sameColumn(VerticalTextView.Piece a, VerticalTextView.Piece b) {
+        return Math.abs((a.x + a.breadth / 2f) - (b.x + b.breadth / 2f)) < 1f;
     }
 
     private static VerticalTextView findDefinitionView(View v) {

@@ -19,15 +19,7 @@ JAVA_DIRS = (
 
 # Streaming JsonReader arrays have no fixed byte-buffer limit; fixed reads keep explicit caps.
 ASSET_SPECS = {
-    'dictionary.json': {'limit': None, 'reader': 'DictionaryStore.loadUncached (JsonReader)'},
-    'supplemental-entries.json': {'limit': None, 'reader': 'ReferenceDefinitions.streamArray (JsonReader)'},
-    'headword-corrections.json': {'limit': None, 'reader': 'ReferenceDefinitions.streamArray (JsonReader)'},
-    'pronunciation-corrections.json': {'limit': None, 'reader': 'ReferenceDefinitions.streamArray (JsonReader)'},
-    'cyrillic-additions.json': {'limit': None, 'reader': 'ReferenceDefinitions.streamArray (JsonReader)'},
-    'cyrillic-corrections.json': {'limit': None, 'reader': 'ReferenceDefinitions.streamArray (JsonReader)'},
-    'reference-resolutions.json': {'limit': None, 'reader': 'ReferenceDefinitions.streamArray (JsonReader)'},
-    'definition-corrections.json': {'limit': None, 'reader': 'ReferenceDefinitions.streamArray (JsonReader)'},
-    'optional-n-forms.json': {'limit': 1024 * 1024, 'reader': 'OptionalNForms.apply'},
+    'import-compat.json': {'limit': None, 'reader': 'ImportCompatibility'},
     'ui-en.json': {'limit': 200_000, 'reader': 'UiText.ensureEnglish'},
     'input-guide.json': {'limit': 200_000, 'reader': 'InputGuideActivity.loadGuide'},
     'dictionary-db-version.txt': {'limit': 1024, 'reader': 'IndexedDictionary.open/imported'},

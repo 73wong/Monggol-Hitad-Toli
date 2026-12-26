@@ -55,6 +55,13 @@ final class DetailScreen extends DictionaryScreen {
         String trFormatted = TransliterationDisplay.format(host, field(e, "transliteration"));
         String cyr = field(e, "pronunciation_extra").replace("\n", ", ").trim();
         String ipaRaw = ReferenceDefinitions.ipa(e);
+        String defSource = field(e, "definition");
+        String defTrim = defSource.trim();
+        boolean richDef = defTrim.length() >= 110
+                || defTrim.contains("②")
+                || defTrim.contains("◇")
+                || defTrim.indexOf('；') >= 0
+                || defTrim.indexOf(';') >= 0;
 
         int screenWidthDp = host.getResources().getConfiguration().screenWidthDp;
         int screenHeightDp = host.getResources().getConfiguration().screenHeightDp;
@@ -62,8 +69,12 @@ final class DetailScreen extends DictionaryScreen {
         int cardTotalW = Math.max(dp(260), columnWidthPx - dp(36));
         int minRightW = Math.max(dp(196), (int) (cardTotalW * 0.56f));
         int maxRailW = Math.max(dp(84), cardTotalW - dp(26) - minRightW - dp(21));
-        int defHeightDp = Math.max(320, Math.min(540, screenHeightDp - 290));
-        int railHeightDp = Math.max(240, Math.min(480, screenHeightDp - 220));
+        int defHeightDp = richDef
+                ? Math.max(320, Math.min(480, screenHeightDp - 330))
+                : Math.max(280, Math.min(520, screenHeightDp - 290));
+        int railHeightDp = richDef
+                ? Math.max(150, Math.min(230, screenHeightDp / 4))
+                : Math.max(240, Math.min(480, screenHeightDp - 220));
 
         final boolean hasAudio = host.store.hasAudio(e);
         final boolean showVoiceImport = !hasAudio && BuildConfig.LITE && !ReferenceDefinitions.audioFile(e).isEmpty() && !host.store.voice.installed();
@@ -73,9 +84,9 @@ final class DetailScreen extends DictionaryScreen {
         View headMon = null;
         int desiredMonW = 0;
         if (forms != null) {
-            OptionalNHead pair = new OptionalNHead(host, forms, 36, 56);
+            OptionalNHead pair = new OptionalNHead(host, forms, richDef ? 32 : 36, richDef ? 48 : 56);
             if (pair.desiredWidth > maxRailW) {
-                pair = new OptionalNHead(host, forms, 32, 48);
+                pair = new OptionalNHead(host, forms, 28, 44);
             }
             headMon = pair;
             desiredMonW = pair.desiredWidth;
@@ -100,10 +111,19 @@ final class DetailScreen extends DictionaryScreen {
         }
 
         LinearLayout sheetCard = host.cardContainer(content, 2);
-        sheetCard.setOrientation(LinearLayout.HORIZONTAL);
+        sheetCard.setOrientation(richDef ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         sheetCard.setBaselineAligned(false);
         sheetCard.setPadding(dp(12), dp(14), dp(14), dp(16));
         UiTheme.animateEnter(sheetCard);
+
+        LinearLayout headerBand = null;
+        if (richDef) {
+            headerBand = new LinearLayout(host);
+            headerBand.setOrientation(LinearLayout.HORIZONTAL);
+            headerBand.setBaselineAligned(false);
+            sheetCard.addView(headerBand, new LinearLayout.LayoutParams(-1, -2));
+        }
+        LinearLayout monTargetRow = richDef ? headerBand : sheetCard;
 
         if (headMon != null) {
             FrameLayout leftRail = new FrameLayout(host);
@@ -123,19 +143,20 @@ final class DetailScreen extends DictionaryScreen {
                 mLp.topMargin = dp(4);
                 leftRail.addView(headMon, mLp);
             }
-            sheetCard.addView(leftRail, new LinearLayout.LayoutParams(railSlotW, -1));
+            monTargetRow.addView(leftRail, new LinearLayout.LayoutParams(railSlotW, richDef ? -2 : -1));
 
             View vDivider = new View(host);
             vDivider.setBackgroundColor(UiTheme.colors(host).HAIRLINE);
             LinearLayout.LayoutParams vDivLp = new LinearLayout.LayoutParams(dp(1), -1);
             vDivLp.setMargins(dp(8), dp(2), dp(12), dp(2));
-            sheetCard.addView(vDivider, vDivLp);
+            monTargetRow.addView(vDivider, vDivLp);
         }
 
         LinearLayout rightCol = new LinearLayout(host);
         rightCol.setOrientation(LinearLayout.VERTICAL);
         rightCol.setGravity(Gravity.TOP);
-        sheetCard.addView(rightCol, new LinearLayout.LayoutParams(0, -2, 1));
+        monTargetRow.addView(rightCol, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout defContainer = richDef ? sheetCard : rightCol;
 
         // Top-right metadata block in natural language order: Latin -> Cyrillic -> [IPA]
         LinearLayout topMetaRow = new LinearLayout(host);
@@ -197,11 +218,11 @@ final class DetailScreen extends DictionaryScreen {
         View hDivider = UiTheme.hairline(host);
         LinearLayout.LayoutParams hDivLp = new LinearLayout.LayoutParams(-1, dp(1));
         hDivLp.setMargins(0, dp(12), 0, dp(8));
-        rightCol.addView(hDivider, hDivLp);
+        defContainer.addView(hDivider, hDivLp);
 
         LinearLayout defHeader = new LinearLayout(host);
         defHeader.setGravity(Gravity.CENTER_VERTICAL);
-        defHeader.setPadding(0, 0, 0, dp(4));
+        defHeader.setPadding(richDef ? dp(4) : 0, 0, 0, dp(4));
         TextView defTitle = new TextView(host);
         defTitle.setText(tr("释义与例句"));
         defTitle.setTextSize(11);
@@ -215,18 +236,18 @@ final class DetailScreen extends DictionaryScreen {
         swipeHint.setTextColor(UiTheme.colors(host).INK_SECONDARY);
         swipeHint.setVisibility(View.GONE);
         defHeader.addView(swipeHint);
-        rightCol.addView(defHeader, new LinearLayout.LayoutParams(-1, -2));
+        defContainer.addView(defHeader, new LinearLayout.LayoutParams(-1, -2));
 
         final HorizontalScrollView panel = new HorizontalScrollView(host);
         panel.setHorizontalScrollBarEnabled(true);
         panel.setPadding(0, dp(2), dp(2), dp(4));
-        final VerticalTextView defView = new VerticalTextView(host, field(e, "definition"), 20, defHeightDp, true)
-                .setTrimHeight(96)
+        final VerticalTextView defView = new VerticalTextView(host, defSource, richDef ? 19 : 20, defHeightDp, true)
+                .setTrimHeight(richDef ? 120 : 96)
                 .annotate(e);
         String activeQuery = host.results == null ? "" : host.results.currentQuery();
         if (!activeQuery.trim().isEmpty()) {
-            int[] hit = SearchRules.findDefinitionMatch(
-                    defView.source,
+            int[] hit = SearchRules.definitionFocus(
+                    e, defView.source,
                     activeQuery,
                     host.results.currentScope(),
                     host.results.currentIgnoreCase(),
@@ -253,7 +274,7 @@ final class DetailScreen extends DictionaryScreen {
                 panel.scrollTo(Math.max(0, Math.round(hlX - panel.getWidth() * 0.3f)), 0);
             }
         });
-        rightCol.addView(panel, new LinearLayout.LayoutParams(-1, -2));
+        defContainer.addView(panel, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void updateDetailStar(ImageView btn, JSONObject e) {

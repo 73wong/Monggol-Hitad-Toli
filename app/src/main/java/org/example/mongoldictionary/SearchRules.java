@@ -197,7 +197,7 @@ public final class SearchRules {
                 if(hasMnSense)forms.add(original);
                 forms.add(preparedDisplay);
                 if(preparedDisplay.indexOf('\u202f')>=0)forms.add(preparedDisplay.replace('\u202f',' '));
-                for(String sense:preparedDisplay.split("[①-⑳]|〔[^〕]+〕")){
+                for(String sense:preparedDisplay.split("[①-⑳㉑-㉟㊱-㊿]|〔[^〕]+〕")){
                     String gloss=sense.replaceAll("〈[^〉]+〉|\\([^)]*\\)","").split("[：。；（]",2)[0];
                     for(String term:gloss.split("，"))if(!term.trim().isEmpty())forms.add(term.trim());
                 }
@@ -252,6 +252,19 @@ public final class SearchRules {
             }
             if(matched)return true;
         }return false;
+    }
+
+    /** Keep the first sense visible when a headword also occurs in its own examples. */
+    static int[] definitionFocus(JSONObject entry, String def, String query, int scope, boolean ignoreCase, boolean fuzzy) {
+        int[] hit = findDefinitionMatch(def, query, scope, ignoreCase, fuzzy);
+        if (hit == null) return null;
+        // Test head fields individually. An exact match in the Chinese gloss still needs focus.
+        for (int field = 1; field <= 3; field++) {
+            if ((scope == 0 || scope == field) && matches(entry, query, field, 1, ignoreCase, fuzzy, true)) {
+                return null;
+            }
+        }
+        return hit;
     }
 
     /** Finds the [start, end) character span inside rendered definition text matching direct or Latin example queries. */

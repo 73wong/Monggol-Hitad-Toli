@@ -605,7 +605,7 @@ final class HomeScreen extends DictionaryScreen {
         String rawDef = formatListDefinition(field(e, "definition").replace("\n", " ").trim());
         int[] hit = activeQuery.trim().isEmpty()
             ? null
-            : SearchRules.findDefinitionMatch(rawDef, activeQuery, activeScope, foldCase, ambiguous);
+            : SearchRules.definitionFocus(e, rawDef, activeQuery, activeScope, foldCase, ambiguous);
         String def = rawDef;
         int matchStart = -1, matchEnd = -1;
         if (hit != null) {
@@ -624,13 +624,16 @@ final class HomeScreen extends DictionaryScreen {
         return new RowItem(trText, mon, meta, def, matchStart, matchEnd, stars.contains(key(e)), hasAudio);
     }
 
-    private static String formatListDefinition(String raw) {
+    static String formatListDefinition(String raw) {
         if (raw.isEmpty()) return raw;
+        raw = VerticalTextView.definitionSymbols(raw);
+        if (raw.indexOf('；') >= 0) raw = raw.replace(" ；", "；").replace("； ", "；");
         StringBuilder sb = new StringBuilder(raw.length() + 4);
         for (int i = 0; i < raw.length(); i++) {
             char c = raw.charAt(i);
             sb.append(c);
-            if (i + 1 < raw.length() && DictionaryFont.part(c) && isCjk(raw.charAt(i + 1))) {
+            if (i + 1 < raw.length() && ((DictionaryFont.part(c) && isCjk(raw.charAt(i + 1)))
+                    || (c == '◇' && DictionaryFont.part(raw.charAt(i + 1))))) {
                 sb.append(' ');
             }
         }
@@ -650,7 +653,7 @@ final class HomeScreen extends DictionaryScreen {
         for (int i = hitStart - 1; i >= limit; i--) {
             char c = def.charAt(i);
             if (c == '；' || c == '。') { cut = i + 1; break; }
-            if (c == '◇' || (c >= '\u2460' && c <= '\u2473') || c == '〔') { cut = i; break; }
+            if (c == '◇' || DictionaryFont.isCircledSense(c) || c == '〔') { cut = i; break; }
             if (c == '：') {
                 // Keep short sense marker like "②天气：" if immediately preceding the colon.
                 int senseStart = i + 1;
@@ -658,7 +661,7 @@ final class HomeScreen extends DictionaryScreen {
                 for (int k = i - 1; k >= peekLimit; k--) {
                     char kc = def.charAt(k);
                     if (kc == '；' || kc == '。') break;
-                    if ((kc >= '\u2460' && kc <= '\u2473') || kc == '〔') { senseStart = k; break; }
+                    if (DictionaryFont.isCircledSense(kc) || kc == '〔') { senseStart = k; break; }
                 }
                 cut = senseStart;
                 break;
@@ -720,7 +723,7 @@ final class HomeScreen extends DictionaryScreen {
     }
 
     private static final class RowHolder {
-        TextView headword, meta;
+        TextView headword, monHead, meta;
         HighlightTextView definition;
         ImageView star, audioBtn;
     }
@@ -731,6 +734,9 @@ final class HomeScreen extends DictionaryScreen {
         boundItems = items;
         final boolean compact = !query.trim().isEmpty();
         list.setDividerHeight(dp(compact ? 5 : 8));
+        int listW = list.getWidth() > 0 ? list.getWidth()
+                : Math.min(host.getResources().getDisplayMetrics().widthPixels - dp(36), dp(680));
+        final int cardInnerW = Math.max(dp(180), listW - dp(28));
         list.setAdapter(new BaseAdapter() {
             @Override public int getCount() { return items.size(); }
             @Override public Object getItem(int pos) { return items.get(pos); }
@@ -779,6 +785,16 @@ final class HomeScreen extends DictionaryScreen {
                     aLp.leftMargin = dp(4);
                     topRow.addView(h.audioBtn, aLp);
 
+                    h.monHead = new TextView(host);
+                    h.monHead.setTextSize(19.5f);
+                    h.monHead.setTypeface(DictionaryFont.get(host));
+                    h.monHead.setLineSpacing(0, 1.18f);
+                    h.monHead.setTextColor(UiTheme.colors(host).INK);
+                    h.monHead.setMaxLines(3);
+                    h.monHead.setEllipsize(TextUtils.TruncateAt.END);
+                    h.monHead.setPadding(0, dp(3), 0, dp(1));
+                    card.addView(h.monHead, new LinearLayout.LayoutParams(-1, -2));
+
                     h.meta = new TextView(host);
                     h.meta.setTextSize(15);
                     h.meta.setTypeface(Typeface.DEFAULT);
@@ -806,8 +822,24 @@ final class HomeScreen extends DictionaryScreen {
                 final JSONObject entry = visible.get(pos);
                 RowItem item = items.get(pos);
 
-                String headText = item.mongolian.isEmpty() ? item.translit : (item.translit + "   " + item.mongolian);
-                h.headword.setText(DictionaryFont.apply(host, headText, 1.22f));
+                int iconsW = (item.starred ? dp(26) : 0) + (item.hasAudio ? dp(40) : 0);
+                int availTopW = Math.max(dp(100), cardInnerW - iconsW);
+                if (item.mongolian.isEmpty()) {
+                    h.headword.setText(item.translit);
+                    h.monHead.setVisibility(View.GONE);
+                } else {
+                    CharSequence styledInline = DictionaryFont.apply(host, item.translit + "   " + item.mongolian, 1.22f);
+                    float inlineW = android.text.Layout.getDesiredWidth(styledInline, h.headword.getPaint());
+                    if (inlineW <= availTopW) {
+                        h.headword.setText(styledInline);
+                        h.monHead.setVisibility(View.GONE);
+                    } else {
+                        // Place long Mongolian headwords on their own full-width line to prevent mid-phrase wrapping or ellipsis truncation.
+                        h.headword.setText(item.translit);
+                        h.monHead.setText(DictionaryFont.apply(host, item.mongolian, 1f));
+                        h.monHead.setVisibility(View.VISIBLE);
+                    }
+                }
 
                 h.star.setVisibility(item.starred ? View.VISIBLE : View.GONE);
 

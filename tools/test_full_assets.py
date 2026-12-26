@@ -5,8 +5,10 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
+from build_lite_assets import copy_runtime_assets
 from build_full_assets import verify_pack
 from build_signed_release import check_audio
 
@@ -21,6 +23,19 @@ class FullAssetsTest(unittest.TestCase):
             for stem in ("a", "b"):
                 db.execute("INSERT INTO entries VALUES (?)", (
                     json.dumps({"audio_file": stem * 64 + ".mp3"}),))
+
+    def test_both_variants_stage_runtime_inputs_only(self):
+        folder = self.db.parent
+        for name in ('fonts', 'input-guide', 'audio'):
+            (folder / name).mkdir()
+            (folder / name / 'sample').write_bytes(b'test')
+        runtime = {'ui-en.json', 'input-guide.json', 'import-compat.json'}
+        for name in runtime | {'dictionary.json', 'definition-corrections.json', 'review.json'}:
+            (folder / name).write_bytes(b'{}')
+        staged = folder / 'staged'
+        with patch('build_lite_assets.ASSETS', folder):
+            copy_runtime_assets(staged)
+        self.assertEqual({p.name for p in staged.iterdir()}, runtime | {'fonts', 'input-guide'})
 
     @staticmethod
     def create(names):

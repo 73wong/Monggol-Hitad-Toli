@@ -9,11 +9,19 @@ ASSETS = ROOT/'app/src/main/assets'
 OUTPUT = ROOT/'app/build/lite-assets'
 
 
+def copy_runtime_assets(output):
+    # Explicit allowlist keeps local archives, raw data and reviews out of both APKs.
+    output.mkdir(parents=True)
+    for name in ('fonts', 'input-guide'):
+        shutil.copytree(ASSETS/name, output/name, ignore=shutil.ignore_patterns('.DS_Store'))
+    for name in ('ui-en.json', 'input-guide.json', 'import-compat.json'):
+        shutil.copyfile(ASSETS/name, output/name)
+
+
 def stage():
     if OUTPUT.exists():
         shutil.rmtree(OUTPUT)
-    shutil.copytree(ASSETS, OUTPUT, ignore=shutil.ignore_patterns(
-        'audio', 'dictionary.json', 'dictionary.db*', 'dictionary-db-version.txt', '.DS_Store'))
+    copy_runtime_assets(OUTPUT)
     target = OUTPUT/'dictionary.db'
     shutil.copyfile(ASSETS/'dictionary.db', target)
     with sqlite3.connect(target, isolation_level=None) as db:

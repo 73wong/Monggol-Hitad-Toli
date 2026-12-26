@@ -13,10 +13,8 @@ public final class PerformanceChecks {
   JSONObject reference=null;int expanded=0;
   for(JSONObject row:first){if(row.has("resolved_definition"))expanded++;if(row.optString("id").equals("entry-273dfce2-17d2-5da8-bb58-3fe2f03b42be"))reference=row;}
   if(reference==null||!ReferenceDefinitions.text(reference).contains("弓子")||!reference.optString("definition").startsWith("⇒")||reference.has("audio_file"))throw new AssertionError("Reference overlay/original/audio");
-  java.util.List<JSONObject> approved=new java.util.ArrayList<>();
-  ReferenceDefinitions.streamArray(context,"definition-corrections.json","Trailing definition correction data",approved::add);
+  if(expanded!=8369)throw new AssertionError("Resolved definitions: "+expanded);
   java.util.Map<String,JSONObject> ids=new java.util.HashMap<>();for(JSONObject row:first)if(ids.put(row.optString("id"),row)!=null)throw new AssertionError("Duplicate ID");
-  if(approved.size()<878)throw new AssertionError("Review count: "+approved.size());
   String revolution="entry-0db6ab5b-fa91-53f1-bcd8-4419f9269cdf";
   if(!"qubisqal".equals(ids.get(revolution).getString("transliteration")))throw new AssertionError("Print correction");
   for(String term:new String[]{"χubisχal","qubisqal","χobisχal","qobisqal","qubisqal～qobisqal"}){
@@ -37,23 +35,8 @@ public final class PerformanceChecks {
   ids.put(lastId,restored);
   JSONObject legacy=new JSONObject(ids.get(revolution).toString()).put("transliteration_aliases","qobisqal / qubisqal～qobisqal");
   ids.put(revolution,legacy);
-  first=new java.util.ArrayList<>(ids.values());
-  // Historical corrections for merged redirects must still match the surviving entry.
-  java.util.Map<String,String> redirects=new java.util.HashMap<>();
-  for(String[] pair:EntryAliases.PAIRS){
-   if(ids.containsKey(pair[0]) || !ids.containsKey(pair[1]) || redirects.put(pair[0],pair[1])!=null)
-    throw new AssertionError("Invalid bundled redirect: "+pair[0]+" -> "+pair[1]);
-  }
-  for(int pass=0;pass<2;pass++){
-   for(JSONObject c:approved){
-    String id=c.getString("id");
-    String target=redirects.getOrDefault(id,id);
-    JSONObject row=ids.get(target);
-    if(row==null||!ReferenceDefinitions.text(row).equals(c.getString("definition")))
-     throw new AssertionError("Review failed: "+id+" -> "+target+" pass="+pass);
-   }
-   if(pass==0)ReferenceDefinitions.apply(context,first);
-  }
+  List<JSONObject> changed=new java.util.ArrayList<>(java.util.Arrays.asList(legacy,restored));
+  ImportCompatibility.get(context).reconcile(changed,(IndexedDictionary)first);
   if(legacy.has("transliteration_aliases"))throw new AssertionError("Obsolete search aliases on import");
   if(!"өөх тос".equals(restored.optString("pronunciation_extra")))throw new AssertionError("Spelling overlay on import");
   if(!ids.get("entry-e735e141-9b6e-5a62-af6e-c14e91cee321").optString("transliteration").equals("tentUr tentUr"))throw new AssertionError("Headword correction");
@@ -69,6 +52,6 @@ public final class PerformanceChecks {
    DictionaryStore.Plan update=new DictionaryStore.Plan();update.rows.add(new JSONObject("{\"id\":\"perf\",\"definition\":\"new\"}"));local.commit(update);
    if(!new DictionaryStore(isolated).load().get(0).getString("definition").equals("new"))throw new AssertionError("Stale import cache");
   }finally {for(java.io.File f:dir.listFiles())f.delete();dir.delete();}
-  return "reference overlays="+expanded+"; cache invalidation passed; rows="+first.size()+", initial_load_ms="+cold+", shared_load_ms="+warm+", search_ms="+search+", matches="+matches;
+  return "resolved definitions="+expanded+"; cache invalidation passed; rows="+first.size()+", initial_load_ms="+cold+", shared_load_ms="+warm+", search_ms="+search+", matches="+matches;
  }
 }

@@ -2,15 +2,14 @@ package org.example.mongoldictionary;
 import android.content.Context;
 import android.os.SystemClock;
 import java.util.*;
-import java.lang.reflect.Method;
+
 import org.json.JSONObject;
 
-/** Compare compiled data and indexed search against the unchanged legacy rules. */
+/** Compare compiled data and indexed search against migrated snapshots and Java search rules. */
 final class IndexedDictionaryChecks {
  static String run(Context context)throws Exception{
   long start=SystemClock.elapsedRealtime();IndexedDictionary indexed=IndexedDictionary.open(context);long open=SystemClock.elapsedRealtime()-start;
-  Method m=DictionaryStore.class.getDeclaredMethod("loadUncached");m.setAccessible(true);
-  start=SystemClock.elapsedRealtime();List<JSONObject> legacy=(List<JSONObject>)m.invoke(new DictionaryStore(context));long legacyTime=SystemClock.elapsedRealtime()-start;
+  start=SystemClock.elapsedRealtime(); List<JSONObject> legacy=CatalogChecks.replay(context,indexed); long legacyTime=SystemClock.elapsedRealtime()-start;
   if(indexed.size()!=legacy.size())throw new AssertionError("Count mismatch "+indexed.size()+" / "+legacy.size());
   for(int n=0;n<legacy.size();n++){
    JSONObject a=legacy.get(n),b=indexed.get(n);if(a.length()!=b.length())throw new AssertionError("Column mismatch "+a.optString("id"));
@@ -48,7 +47,8 @@ final class IndexedDictionaryChecks {
    DictionaryStore.Plan preview=ImportChecks.preview(store,second,csv);if(preview.updated!=1)throw new AssertionError("CSV preview failed");store.commit(preview);
    if(((IndexedDictionary)store.load()).search("import-csv",4,1,false,false,Collections.emptySet(),false,()->false).size()!=1)throw new AssertionError("CSV index refresh failed");
   }finally{ImportChecks.delete(dir);}
-  String streaming = OverlayStreamingChecks.run(context);
+  DefinitionLayoutChecks.checkGlossSearch(indexed);
+  String streaming = CatalogChecks.run(context);
   return "PASS: "+legacy.size()+" complete rows identical; "+cases+" search comparisons; lazy ID map and imported index invalidation/CSV update; "+streaming+". db_open_ms="+open+" legacy_load_ms="+legacyTime+" indexed_queries_ms="+sqlMs+" legacy_queries_ms="+scanMs;
  }
 }

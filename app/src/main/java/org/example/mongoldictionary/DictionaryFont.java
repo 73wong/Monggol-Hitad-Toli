@@ -12,13 +12,22 @@ import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 
 final class DictionaryFont {
-    private static Typeface mongolian;
+    private static Typeface mongolian, circled;
     static Typeface get(Context context) {
         if (mongolian == null) mongolian = Typeface.createFromAsset(context.getAssets(), "fonts/MongolianBaiti.ttf");
         return mongolian;
     }
+    static Typeface circled(Context context) {
+        if (circled == null) circled = Typeface.createFromAsset(context.getAssets(), "fonts/CircledNumbers.otf");
+        return circled;
+    }
     static boolean part(char c) {
         return (c >= '\u1800' && c <= '\u18af') || c == '\u202f' || c == '\u200c' || c == '\u200d';
+    }
+    static boolean isCircledSense(int cp) {
+        return (cp >= 0x2460 && cp <= 0x2473)
+                || (cp >= 0x3251 && cp <= 0x325f)
+                || (cp >= 0x32b1 && cp <= 0x32bf);
     }
     static CharSequence apply(Context context, String text) {
         return apply(context, text, 1f);
@@ -28,16 +37,19 @@ final class DictionaryFont {
     }
     static CharSequence applyHighlightedRange(Context context, String text, float monScale, int matchStart, int matchEnd, int highlightTextColor, int highlightBgColor) {
         if (text == null || text.isEmpty()) return "";
-        int first = -1;
+        int firstMon = -1, firstCircle = -1;
         for (int i = 0; i < text.length(); i++) {
-            if (part(text.charAt(i))) { first = i; break; }
+            char c = text.charAt(i);
+            if (firstMon < 0 && part(c)) firstMon = i;
+            if (firstCircle < 0 && isCircledSense(c)) firstCircle = i;
+            if (firstMon >= 0 && firstCircle >= 0) break;
         }
         boolean hasHighlight = matchStart >= 0 && matchEnd > matchStart && matchEnd <= text.length();
-        if (first < 0 && !hasHighlight) return text;
-        Typeface face = get(context);
+        if (firstMon < 0 && firstCircle < 0 && !hasHighlight) return text;
         SpannableString result = new SpannableString(text);
-        if (first >= 0) {
-            for (int i = first; i < text.length();) {
+        if (firstMon >= 0) {
+            Typeface face = get(context);
+            for (int i = firstMon; i < text.length();) {
                 if (!part(text.charAt(i))) { i++; continue; }
                 int start = i++;
                 while (i < text.length() && part(text.charAt(i))) i++;
@@ -45,6 +57,15 @@ final class DictionaryFont {
                 if (Math.abs(monScale - 1f) > 0.01f) {
                     result.setSpan(new RelativeSizeSpan(monScale), start, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
+            }
+        }
+        if (firstCircle >= 0) {
+            Typeface circleFace = circled(context);
+            for (int i = firstCircle; i < text.length();) {
+                if (!isCircledSense(text.charAt(i))) { i++; continue; }
+                int start = i++;
+                while (i < text.length() && isCircledSense(text.charAt(i))) i++;
+                result.setSpan(new FontSpan(circleFace), start, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }
         if (hasHighlight) {

@@ -23,12 +23,13 @@ public final class VerticalTextView extends View {
     private static final String NO_COL_START = "，、。：；！？)）〕】〉》」』］｝,.;:!?";
     private static final String PAUSE_PUNCT = "，、。";
     private static final String VERT_PAUSE =  "︐︑︒";
-    private static final String UPRIGHT_PUNCT = "：；！？";
+    private static final String UPRIGHT_PUNCT = "：；！？◇";
     private final float mongolSpineShift;
     private final boolean highlightSyntax;
 
     private final TextPaint paint;
     private final TextPaint mongolPaint;
+    private final TextPaint circlePaint;
     private final Paint ipaMarkerPaint;
     private final Rect drawClip = new Rect();
     private final float textSizePx;
@@ -53,6 +54,7 @@ public final class VerticalTextView extends View {
         final String text;
         final String display;
         final boolean sideways;
+        final boolean isCircled;
         final Layout layout;
         final float advance, breadth;
         final float drawDx, drawDy; // Offset from (x, y) to drawText origin for upright glyphs
@@ -62,15 +64,22 @@ public final class VerticalTextView extends View {
         int start;
         String ipa;
 
-        Piece(Context context, String text, boolean sideways, TextPaint paint, TextPaint mongolPaint,
-              float uprightHeight, float baselineOffset, float textSizePx, int color, boolean bold, boolean useVertPunct) {
+        Piece(Context context, String text, String glyphs, boolean sideways, TextPaint paint, TextPaint mongolPaint, TextPaint circlePaint,
+              float uprightHeight, float baselineOffset, float circleUprightH, float circleBaseline, float textSizePx, int color, boolean bold, boolean useVertPunct) {
             this.text = text;
             this.sideways = sideways;
+            this.isCircled = !sideways && !glyphs.isEmpty() && DictionaryFont.isCircledSense(glyphs.codePointAt(0));
             this.color = color;
             this.bold = bold;
-            this.display = toVerticalGlyph(text, useVertPunct);
+            this.display = toVerticalGlyph(glyphs, useVertPunct);
 
-            if (!sideways) {
+            if (isCircled) {
+                this.layout = null;
+                this.advance = circleUprightH;
+                this.breadth = Math.max(1f, circlePaint.measureText(this.display));
+                this.drawDx = 0f;
+                this.drawDy = circleBaseline;
+            } else if (!sideways) {
                 this.layout = null;
                 float w = Math.max(1f, paint.measureText(this.display));
                 Rect b = new Rect();
@@ -106,9 +115,9 @@ public final class VerticalTextView extends View {
                         this.drawDx = Math.max(0f, 0.44f * w - b.left);
                         this.drawDy = -b.top + 0.08f * textSizePx;
                     }
-                } else if (text.length() == 1 && UPRIGHT_PUNCT.indexOf(text.charAt(0)) >= 0 && hasInk) {
-                    // Keep ： ； ！ ？ strictly upright (never rotated sideways) and optically centered.
-                    float pad = 0.24f * textSizePx;
+                } else if (display.length() == 1 && UPRIGHT_PUNCT.indexOf(display.charAt(0)) >= 0 && hasInk) {
+                    // Measure the displayed punctuation, not the width of the source semicolon.
+                    float pad = (display.equals("◇") ? 0.4f : 0.24f) * textSizePx;
                     this.advance = Math.max(0.68f * uprightHeight, b.height() + pad);
                     this.breadth = w;
                     this.drawDx = (w - b.width()) * 0.5f - b.left;
@@ -142,7 +151,7 @@ public final class VerticalTextView extends View {
     }
 
     public VerticalTextView(Context context, String text, int sizeSp, int heightDp, boolean highlightSyntax) {
-        this(context, text, sizeSp, heightDp, highlightSyntax, 12f, 10f, 0, 0f);
+        this(context, text, sizeSp, heightDp, highlightSyntax, 12f, highlightSyntax ? 11.5f : 10f, 0, 0f);
     }
 
     /** Creates a compact, balanced-column vertical Mongolian rail for list and detail headers. */
@@ -165,6 +174,12 @@ public final class VerticalTextView extends View {
         Paint.FontMetrics mFm = mongolPaint.getFontMetrics();
         mongolSpineShift = Math.max(0f, (-mFm.ascent - mFm.descent) * 0.14f);
 
+        circlePaint = new TextPaint(paint);
+        circlePaint.setTypeface(DictionaryFont.circled(context));
+        Paint.FontMetrics cFm = circlePaint.getFontMetrics();
+        float circleBaseline = -cFm.ascent;
+        float circleUprightH = Math.max(textSizePx, cFm.descent - cFm.ascent);
+
         Paint.FontMetrics fm = paint.getFontMetrics();
         baselineOffset = -fm.ascent;
         uprightHeight = Math.max(textSizePx, fm.descent - fm.ascent);
@@ -179,32 +194,67 @@ public final class VerticalTextView extends View {
         inset = insetDp * density;
         gap = gapDp * density;
 
-        boolean inPos = false, inDomain = false;
+        boolean inPos = false, inDomain = false, inExample = false;
+        int annotationParenDepth = 0;
         int offset = 0;
-        List<String> tokenList = balancedMaxCols > 0 ? headRailTokens(text) : tokens(text);
-        for (String token : tokenList) {
+        String typeset = highlightSyntax ? definitionSymbols(text) : text;
+        int primaryColor = UiTheme.colors(getContext()).INK;
+        int secondaryColor = UiTheme.colors(getContext()).INK_SECONDARY;
+        List<String> tokenList = balancedMaxCols > 0 ? headRailTokens(text) : tokens(typeset);
+        for (int ti = 0; ti < tokenList.size(); ti++) {
+            String token = tokenList.get(ti);
             int cp = token.codePointAt(0);
-            int color = UiTheme.colors(getContext()).INK;
+            boolean senseNum = isSenseNumber(token);
+            boolean pureMongolToken = mongolian(token);
+
+            if (highlightSyntax) {
+                if (token.equals("〔")) {
+                    inPos = true;
+                    inExample = false;
+                } else if (token.equals("〈")) {
+                    inDomain = true;
+                } else if (senseNum || token.equals("\n")) {
+                    inExample = false;
+                } else if (token.equals("◇")) {
+                    inExample = true;
+                } else if (token.equals("(") || token.equals("（")) {
+                    if (annotationParenDepth > 0 || isAnnotationParen(tokenList, ti)) {
+                        annotationParenDepth++;
+                    }
+                }
+            }
+
+            int color = primaryColor;
             boolean bold = false;
             if (highlightSyntax) {
-                if (token.equals("〔")) inPos = true;
-                else if (token.equals("〈")) inDomain = true;
-
-                if (cp >= 0x2460 && cp <= 0x2473) {
-                    color = UiTheme.colors(getContext()).INK;
-                    bold = true;
-                } else if (inPos || inDomain) {
-                    color = UiTheme.colors(getContext()).INK_SECONDARY;
+                if (senseNum) {
+                    color = primaryColor;
+                    bold = false;
+                } else if (inPos || inDomain || token.equals("◇") || annotationParenDepth > 0) {
+                    color = secondaryColor;
+                } else if (inExample && !pureMongolToken) {
+                    color = secondaryColor;
                 }
-
-                if (token.equals("〕")) inPos = false;
-                else if (token.equals("〉")) inDomain = false;
             }
-            boolean sideways = balancedMaxCols > 0 ? (!"\n".equals(token) && !isWhitespace(token)) : isSideways(cp);
-            Piece piece = new Piece(context, token, sideways, paint, mongolPaint, uprightHeight, baselineOffset, textSizePx, color, bold, useVertPunct);
+
+            boolean sideways = balancedMaxCols > 0
+                    ? (!"\n".equals(token) && !isWhitespace(token))
+                    : isSideways(cp);
+            String original = typeset == text ? token : text.substring(offset, offset + token.length());
+            Piece piece = new Piece(context, original, token, sideways, paint, mongolPaint, circlePaint,
+                    uprightHeight, baselineOffset, circleUprightH, circleBaseline, textSizePx, color, bold, useVertPunct);
             piece.start = offset;
             offset += token.length();
             pieces.add(piece);
+
+            if (highlightSyntax) {
+                if (token.equals("〕")) inPos = false;
+                else if (token.equals("〉")) inDomain = false;
+                else if (token.equals("：") || token.equals(":")) inExample = true;
+                else if ((token.equals(")") || token.equals("）")) && annotationParenDepth > 0) {
+                    annotationParenDepth--;
+                }
+            }
         }
 
         if (balancedMaxCols > 0) {
@@ -216,7 +266,7 @@ public final class VerticalTextView extends View {
             for (int i = 0; i < pieces.size();) {
                 int end = groupEnd(i);
                 float height = 0;
-                for (int j = i; j < end; j++) height += pieces.get(j).advance;
+                for (int j = i; j < end; j++) height += flowAdvance(j);
                 contentHeight = Math.max(contentHeight, height + 2 * inset);
                 i = end;
             }
@@ -392,9 +442,34 @@ public final class VerticalTextView extends View {
         return toVerticalGlyph(text, false);
     }
 
+    /** One-to-one substitutions only. The original string still owns every selection offset. */
+    static String definitionSymbols(String text) {
+        StringBuilder changed = null;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            char shown = c;
+            if (c == ';') {
+                shown = '；';
+            } else if (i > 0 && (c == '?' || c == '!')) {
+                int prev = text.codePointBefore(i);
+                if (Character.isIdeographic(prev) || prev == ')' || prev == '）')
+                    shown = c == '?' ? '？' : '！';
+            } else if (i > 0 && (c == '？' || c == '！') && DictionaryFont.part(text.charAt(i - 1))) {
+                // Keep a Mongolian sentence ending in its word's run.
+                shown = c == '？' ? '?' : '!';
+            }
+            if (c != shown) {
+                if (changed == null) changed = new StringBuilder(text);
+                changed.setCharAt(i, shown);
+            }
+        }
+        return changed == null ? text : changed.toString();
+    }
+
     private static String toVerticalGlyph(String text, boolean useVertPunct) {
         if (text.length() == 1) {
             char ch = text.charAt(0);
+            if (ch == ';') return "；";
             String horizontal = "()（）〔〕【】〈〉《》「」『』［］｛｝";
             String vertical =   "︵︶︵︶︹︺︻︼︿﹀︽︾﹁﹂﹃﹄﹇﹈︷︸";
             int index = horizontal.indexOf(ch);
@@ -408,7 +483,8 @@ public final class VerticalTextView extends View {
     }
 
     static boolean isSideways(int cp) {
-        if ((cp >= 0x2460 && cp <= 0x24ff) || "()（）〔〕【】〈〉《》「」『』［］｛｝".indexOf(cp) >= 0) return false;
+        if (cp == ';' || cp == '◇') return false;
+        if (DictionaryFont.isCircledSense(cp) || (cp >= 0x2460 && cp <= 0x24ff) || "()（）〔〕【】〈〉《》「」『』［］｛｝".indexOf(cp) >= 0) return false;
         return (cp >= 0x1800 && cp <= 0x18af) || cp == 0x202f || cp == 0x200d || cp == 0x200c
                 || (cp < 0x2e80 && !Character.isWhitespace(cp));
     }
@@ -439,6 +515,20 @@ public final class VerticalTextView extends View {
             start = end;
         }
         return result;
+    }
+
+    private static boolean isAnnotationParen(List<String> tokens, int openIdx) {
+        int depth = 1, cjkOrWordCount = 0;
+        for (int i = openIdx + 1; i < tokens.size() && i < openIdx + 64; i++) {
+            String t = tokens.get(i);
+            if (t.equals("(") || t.equals("（")) depth++;
+            else if (t.equals(")") || t.equals("）")) {
+                if (--depth == 0) return cjkOrWordCount >= 4;
+            } else if (!isWhitespace(t) && !mongolian(t)) {
+                cjkOrWordCount++;
+            }
+        }
+        return false;
     }
 
     /** Keeps Mongolian headwords and optional -(᠊n) endings in single MongolianBaiti shaping runs. */
@@ -476,9 +566,7 @@ public final class VerticalTextView extends View {
     }
 
     private static boolean isSenseNumber(String token) {
-        if (token.isEmpty()) return false;
-        int cp = token.codePointAt(0);
-        return cp >= 0x2460 && cp <= 0x2473;
+        return !token.isEmpty() && DictionaryFont.isCircledSense(token.codePointAt(0));
     }
 
     private static boolean isNoColStart(String token) {
@@ -487,6 +575,16 @@ public final class VerticalTextView extends View {
 
     private static boolean isWhitespace(String token) {
         return token.equals(" ") || token.equals("\t");
+    }
+
+    // Spaces surrounding a separator in old entries are editing conventions, not word gaps.
+    // Keep the pieces and their source offsets for selection and search.
+    private float flowAdvance(int index) {
+        Piece p = pieces.get(index);
+        if (!isWhitespace(p.text)) return p.advance;
+        if (highlightSyntax && ((index > 0 && pieces.get(index - 1).display.equals("；"))
+                || (index + 1 < pieces.size() && pieces.get(index + 1).display.equals("；")))) return 0;
+        return paint.measureText(" ");
     }
 
     /** Kinsoku grouping: keep sense markers (①-⑩), tags (〔名〕/〈法〉), opening brackets, and optional -(n) bound to their content; keep trailing punctuation attached. */
@@ -510,7 +608,7 @@ public final class VerticalTextView extends View {
         int prefixLimit = Math.min(n, start + 12);
         while (i < prefixLimit) {
             String t = pieces.get(i).text;
-            if (isSenseNumber(t)) {
+            if (isSenseNumber(t) || (highlightSyntax && t.equals("◇"))) {
                 i++;
                 consumedPrefix = true;
                 while (i < prefixLimit && isWhitespace(pieces.get(i).text)) i++;
@@ -562,6 +660,8 @@ public final class VerticalTextView extends View {
         }
 
         // 3. Keep immediately following non-line-start punctuation attached (避头)
+        if (highlightSyntax && i + 1 < n && isWhitespace(pieces.get(i).text)
+                && pieces.get(i + 1).display.equals("；")) i++;
         while (i < n && i < start + 16 && isNoColStart(pieces.get(i).text)) {
             i++;
         }
@@ -693,12 +793,42 @@ public final class VerticalTextView extends View {
         }
     }
 
+    private float senseAdvanceUntilNext(int senseStart, float maxBudget) {
+        float sum = 0f;
+        for (int j = senseStart; j < pieces.size(); j++) {
+            Piece p = pieces.get(j);
+            if (j > senseStart && (p.text.equals("\n") || p.text.equals("〔") || p.text.equals("◇") || isSenseNumber(p.text))) {
+                break;
+            }
+            sum += flowAdvance(j);
+            if (sum > maxBudget) return sum;
+        }
+        return sum;
+    }
+
+    private float exampleClauseAdvance(int clauseStart, float maxBudget) {
+        float sum = 0f;
+        for (int j = clauseStart; j < pieces.size(); j++) {
+            Piece p = pieces.get(j);
+            if (j > clauseStart && (p.text.equals("\n") || p.text.equals("〔") || p.text.equals("◇") || isSenseNumber(p.text))) {
+                break;
+            }
+            sum += flowAdvance(j);
+            if (p.display.equals("；") || sum > maxBudget) break;
+        }
+        return sum;
+    }
+
     private void arrange() {
         float x = inset, y = inset, breadth = 0;
+        float usableH = Math.max(textSizePx, contentHeight - 2 * inset);
         maxColumnBottom = inset;
         List<Piece> column = new ArrayList<>();
         int groupLimit = 0;
-        boolean breakAfterPos = false;
+        boolean inExample = false;
+        boolean justExampleSep = false;
+        boolean inPosTag = false;
+        boolean colHasOnlyPos = false;
         for (int i = 0; i < pieces.size(); i++) {
             Piece piece = pieces.get(i);
             boolean beginning = i >= groupLimit;
@@ -707,8 +837,7 @@ public final class VerticalTextView extends View {
                 groupLimit = groupEnd(i);
                 required = 0;
                 for (int j = i; j < groupLimit; j++) {
-                    String t = pieces.get(j).text;
-                    required += isWhitespace(t) ? paint.measureText(" ") : pieces.get(j).advance;
+                    required += flowAdvance(j);
                 }
             }
             boolean newline = piece.text.equals("\n");
@@ -720,38 +849,100 @@ public final class VerticalTextView extends View {
                     y = inset;
                     breadth = 0;
                     column.clear();
-                    breakAfterPos = false;
-                } else if (y > inset && !breakAfterPos) {
-                    y += paint.measureText(" ");
+                    inExample = false;
+                    justExampleSep = false;
+                    inPosTag = false;
+                    colHasOnlyPos = false;
+                } else if (y > inset) {
+                    y += flowAdvance(i);
                 }
                 continue;
             }
-            boolean startPosSection = highlightSyntax && beginning && piece.text.equals("〔") && y > inset;
-            boolean breakForPos = highlightSyntax && breakAfterPos;
+
+            boolean isPosStart = highlightSyntax && beginning && piece.text.equals("〔");
+            boolean isDiamond = highlightSyntax && beginning && piece.text.equals("◇");
+            boolean isSenseStart = highlightSyntax && beginning && isSenseNumber(piece.text);
+            if (isPosStart) {
+                inExample = false;
+                justExampleSep = false;
+                inPosTag = true;
+            } else if (isSenseStart) {
+                inExample = false;
+                justExampleSep = false;
+            } else if (isDiamond) {
+                inExample = true;
+                justExampleSep = false;
+            }
+
+            boolean startPosSection = isPosStart && y > inset;
+            boolean breakForDiamond = isDiamond && y > inset;
             boolean breakForSense = false;
-            if (highlightSyntax && beginning && !breakForPos && y > inset + textSizePx * 1.2f) {
-                int cp = piece.text.codePointAt(0);
-                // Start a fresh column for numbered senses (①-⑳) so parallel senses align cleanly.
-                if (cp >= 0x2460 && cp <= 0x2473) {
+            float senseGap = 0f;
+            if (isSenseStart && !colHasOnlyPos && y > inset + textSizePx * 1.2f) {
+                senseGap = textSizePx * 0.85f;
+                float remaining = (contentHeight - inset) - (y + senseGap);
+                boolean fitsCompact = (y - inset) <= usableH * 0.42f
+                        && remaining > 0f
+                        && senseAdvanceUntilNext(i, remaining + 1f) <= remaining;
+                if (!fitsCompact) {
                     breakForSense = true;
+                    senseGap = 0f;
                 }
             }
-            if (breakForPos || startPosSection || breakForSense || (beginning && y > inset && y + required > contentHeight - inset)) {
+            if (isSenseStart && colHasOnlyPos) {
+                colHasOnlyPos = false;
+            }
+
+            boolean breakForExampleClause = false;
+            if (highlightSyntax && beginning && justExampleSep && inExample && !isPosStart && !isSenseStart && !isDiamond) {
+                float contTop = inset + textSizePx * 0.85f;
+                float exAdvance = exampleClauseAdvance(i, contentHeight - inset);
+                if (y > inset + textSizePx * 2.0f
+                        && y + exAdvance > contentHeight - inset
+                        && contTop + exAdvance <= contentHeight - inset) {
+                    breakForExampleClause = true;
+                }
+            }
+            if (beginning) justExampleSep = false;
+
+            boolean overflowBreak = beginning && y > inset && y + senseGap + required > contentHeight - inset;
+            if (startPosSection || breakForDiamond || breakForSense || breakForExampleClause || overflowBreak) {
                 center(column, x, breadth);
                 maxColumnBottom = Math.max(maxColumnBottom, y);
-                float columnGap = startPosSection ? gap * 2.1f : gap;
+                float columnGap = startPosSection ? gap * 1.75f : (breakForDiamond ? gap * 1.35f : gap);
                 x += Math.max(breadth, textSizePx) + columnGap;
-                y = inset;
+                boolean hangContinuation = highlightSyntax && !(isPosStart || isSenseStart || isDiamond);
+                y = hangContinuation ? (inset + textSizePx * 0.85f) : inset;
                 breadth = 0;
                 column.clear();
-                breakAfterPos = false;
+                colHasOnlyPos = isPosStart;
+            } else if (senseGap > 0f) {
+                y += senseGap;
+            } else if (isPosStart && column.isEmpty()) {
+                colHasOnlyPos = true;
             }
+
+            if (!inPosTag && !isPosStart && !isSenseStart) {
+                colHasOnlyPos = false;
+            }
+
             piece.y = y;
             y += piece.advance;
             breadth = Math.max(breadth, piece.breadth);
             column.add(piece);
-            if (highlightSyntax && piece.text.equals("〕")) {
-                breakAfterPos = true;
+
+            if (highlightSyntax) {
+                if (piece.text.equals("〕")) {
+                    inPosTag = false;
+                    y += textSizePx * 0.32f;
+                } else if (piece.text.equals("：") || piece.text.equals(":")) {
+                    inExample = true;
+                    justExampleSep = true;
+                    y += textSizePx * 0.2f;
+                } else if (piece.display.equals("；") && inExample) {
+                    justExampleSep = true;
+                    y += textSizePx * 0.34f;
+                }
             }
         }
         center(column, x, breadth);
@@ -824,7 +1015,12 @@ public final class VerticalTextView extends View {
             float px = piece.x + dx;
             float py = piece.y + dy;
             if (clipped && (px + piece.breadth < drawClip.left || px > drawClip.right)) continue;
-            if (piece.layout != null) {
+            if (piece.isCircled) {
+                circlePaint.setColor(piece.color);
+                canvas.drawText(piece.display, px + piece.drawDx, py + piece.drawDy, circlePaint);
+            } else if (piece.layout != null) {
+                paint.setColor(piece.color);
+                mongolPaint.setColor(piece.color);
                 canvas.save();
                 if (piece.sideways) {
                     float spineDx = spineShift(piece);
@@ -846,5 +1042,6 @@ public final class VerticalTextView extends View {
         }
         paint.setFakeBoldText(false);
         paint.setColor(UiTheme.colors(getContext()).INK);
+        mongolPaint.setColor(UiTheme.colors(getContext()).INK);
     }
 }

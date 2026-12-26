@@ -14,10 +14,12 @@ public final class DictionaryStore {
     static final String[] COLUMNS={"id","mongolian","transliteration","definition","source_page","pronunciation","pronunciation_extra","audio_file","audio_source","family_id","saved_page","references","audio_urls"};
     private final Context context;
     private final AtomicFile database;
-    private final ReferenceDefinitions.AssetOpener assets;
     final VoicePack voice;
-    public DictionaryStore(Context c) { this(c, name -> c.getAssets().open(name)); }
-    DictionaryStore(Context c, ReferenceDefinitions.AssetOpener a) { context=c; assets=a; voice=new VoicePack(c); database=new AtomicFile(new File(c.getFilesDir(),"dictionary-v1.json")); }
+    public DictionaryStore(Context c) {
+        context = c;
+        voice = new VoicePack(c);
+        database = new AtomicFile(new File(c.getFilesDir(),"dictionary-v1.json"));
+    }
     static byte[] read(InputStream in,int limit) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] b=new byte[8192]; int n;
         while((n=in.read(b))!=-1) { if(out.size()+n>limit) throw new IOException("文件过大");out.write(b,0,n); } return out.toByteArray();
@@ -31,18 +33,14 @@ public final class DictionaryStore {
         return rows;
     }
     private List<JSONObject> loadUncached() throws Exception {
-        InputStream source;
-        boolean bundled = false;
-        try { source=database.openRead(); } catch(FileNotFoundException e) { source=assets.open("dictionary.json"); bundled = true; }
-        try(android.util.JsonReader reader=new android.util.JsonReader(new InputStreamReader(source,StandardCharsets.UTF_8))) {
-            List<JSONObject> rows=new ArrayList<>();reader.beginArray();
+        try(android.util.JsonReader reader=new android.util.JsonReader(
+                new InputStreamReader(database.openRead(), StandardCharsets.UTF_8))) {
+            List<JSONObject> rows=new ArrayList<>();
+            reader.beginArray();
             while(reader.hasNext())rows.add((JSONObject)readValue(reader));
             reader.endArray();
             if(reader.peek()!=android.util.JsonToken.END_DOCUMENT)throw new IOException("Trailing dictionary data");
-            ReferenceDefinitions.apply(assets,rows);
-            if(bundled){
-                for(JSONObject row:rows){row.remove("audio_urls");row.remove("references");row.remove("saved_page");row.remove("audio_source");}
-            }
+            ImportCompatibility.get(context).reconcile(rows, IndexedDictionary.open(context));
             return rows;
         }
     }

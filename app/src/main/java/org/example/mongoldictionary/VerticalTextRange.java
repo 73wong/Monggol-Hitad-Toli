@@ -99,7 +99,7 @@ final class VerticalTextRange {
     }
 
     private static boolean punctuation(char c) {
-        return (c >= '\u1800' && c <= '\u1809') || ",.!?:;".indexOf(c) >= 0;
+        return (c >= '\u1800' && c <= '\u1809') || ",.!?:;！？".indexOf(c) >= 0;
     }
 
     boolean move(boolean start, float x, float y) {

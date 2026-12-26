@@ -11,12 +11,7 @@ class AssetLimitsTests(unittest.TestCase):
         errors = cal.verify_java_caps()
         self.assertEqual(errors, [], f'Java cap mismatch: {errors}')
         caps = {item['asset']: item['limit'] for item in cal.scan_java_asset_caps()}
-        for streamed in ('supplemental-entries.json', 'headword-corrections.json',
-                         'pronunciation-corrections.json', 'cyrillic-additions.json',
-                         'cyrillic-corrections.json', 'reference-resolutions.json',
-                         'definition-corrections.json'):
-            self.assertNotIn(streamed, caps)
-        self.assertEqual(caps['optional-n-forms.json'], 1024 * 1024)
+        self.assertNotIn('import-compat.json', caps)
         self.assertEqual(caps['ui-en.json'], 200_000)
         self.assertEqual(caps['input-guide.json'], 200_000)
         self.assertEqual(caps['dictionary-db-version.txt'], 1024)
@@ -31,11 +26,11 @@ class AssetLimitsTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             assets = Path(tmp)
-            (assets / 'definition-corrections.json').write_bytes(b'x' * 950_000)
+            (assets / 'import-compat.json').write_bytes(b'x' * 950_000)
             (assets / 'ui-en.json').write_bytes(b'x' * 195_000)
             over_1mib = cal.check_candidate_write(
-                'definition-corrections.json', b'y' * 1_200_000,
-                assets_dir=assets, baseline_sizes={'definition-corrections.json': 950_000},
+                'import-compat.json', b'y' * 1_200_000,
+                assets_dir=assets, baseline_sizes={'import-compat.json': 950_000},
             )
             self.assertEqual(over_1mib.status, 'STREAMING')
             self.assertEqual(over_1mib.delta_bytes, 250_000)

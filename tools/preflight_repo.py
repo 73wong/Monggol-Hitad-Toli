@@ -17,11 +17,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 BLOCKED_PATH_PATTERNS = [
+    re.compile(r"^(?:review/|tools/(?:build_dictionary_db|overlay_batch|sync_to_dict_repo)\.py$)"),
+    re.compile(r"^app/src/main/assets/(?:.*-corrections|cyrillic-additions|supplemental-entries|"
+               r"reference-resolutions|optional-n-(?:forms|aliases)|favorite-migrations)\.json$"),
     re.compile(r"(?:^|/)(?:ANTIGRAVITY_HANDOFF|HANDOFF.*|CLAUDE|AGENTS)\.md$", re.I),
     re.compile(r"^docs/mongoltoli-request\.md$"),
     re.compile(r"^(?:collection|verification|automation|promo|release|scans|raw-scans|ocr|correspondence|secrets)/"),
     re.compile(r"^data/review/"),
-    re.compile(r"^data/reference-audit\.json$"),
+    re.compile(r"^data/(?:reference-audit\.json|missing-audio\.csv)$"),
     re.compile(r"\.(?:jks|keystore|p12|pfx|key|pem|apk|aab|apks|sqlite|sqlite3|mp4|mov)$", re.I),
     re.compile(r"(?:^|/)(?:key\.properties|signing\.properties|\.env(?:\..*)?|hosts\.json)$"),
     re.compile(r"(?:^|/)(?:workstation-|decisions-|optional-n-review).*\.(?:json|html)$"),

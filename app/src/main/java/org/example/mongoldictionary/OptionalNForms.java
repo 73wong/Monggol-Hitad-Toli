@@ -1,9 +1,5 @@
 package org.example.mongoldictionary;
 
-import android.content.Context;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
@@ -28,29 +24,13 @@ final class OptionalNForms {
         return head.endsWith(MARK) ? head.substring(0, head.length() - MARK.length()) : head;
     }
 
-    // Keep in sync with tools/build_dictionary_db.py. An imported row may have changed
-    // since its last export, so never reuse an old derived spelling.
-    static void apply(Context context, List<JSONObject> rows) throws Exception {
-        apply(name -> context.getAssets().open(name), rows);
-    }
-
-    static void apply(ReferenceDefinitions.AssetOpener assets, List<JSONObject> rows) throws Exception {
-        JSONObject special;
-        try (InputStream stream = assets.open("optional-n-forms.json")) {
-            special = new JSONObject(new String(DictionaryStore.read(stream, 1024 * 1024), StandardCharsets.UTF_8));
-        }
-        for (JSONObject row : rows) {
-            row.remove("with_n");
-            String head = row.optString("mongolian");
-            if (!head.endsWith(MARK) && !(row.optString("transliteration").contains("(n)")
-                    && row.optString("definition").equals("⇒ " + head + MARK))) continue;
-            String base = stripMark(head);
-            String form = special.optString(base);
-            // MVS separates a FINAL a/e only. Preserve the rest of the spelling, including FVS.
-            if (form.isEmpty() && VOWEL_ENDING.matcher(base).matches()) {
-                form = base.replace("\u180E", "") + "ᠨ";
-            }
-            if (!form.isEmpty()) row.put("with_n", form);
-        }
+    // Bundled exceptions are already compiled. Derive only for a new or edited head.
+    static void deriveIfAbsent(JSONObject row) throws Exception {
+        if (row.has("with_n")) return;
+        String head = row.optString("mongolian");
+        if (!head.endsWith(MARK) && !(row.optString("transliteration").contains("(n)")
+                && row.optString("definition").equals("⇒ " + head + MARK))) return;
+        String base = stripMark(head);
+        if (VOWEL_ENDING.matcher(base).matches()) row.put("with_n", base.replace("\u180E", "") + "ᠨ");
     }
 }

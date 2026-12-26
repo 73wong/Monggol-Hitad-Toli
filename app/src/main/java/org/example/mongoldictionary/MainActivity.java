@@ -102,7 +102,6 @@ public class MainActivity extends Activity {
         historyPrefs = getSharedPreferences("history", MODE_PRIVATE);
         favorites = new HashSet<>(prefs.getStringSet("entries", Collections.emptySet()));
         loadHistory();
-        EntryAliases.migrateFavorites(favorites);
         results.restore(state);
         settingsOpen = state != null && state.getBoolean("settingsOpen");
         String restoreDetail = state == null ? null : state.getString("detailId");
@@ -115,18 +114,8 @@ public class MainActivity extends Activity {
             try {
                 List<JSONObject> loadedRows = store.load();
                 JSONObject restoredEntry = restoreDetail == null ? null : ((IndexedDictionary) loadedRows).byId().get(restoreDetail);
+                if (!startupFavorites.isEmpty()) ImportCompatibility.get(this).migrateFavorites(startupFavorites);
                 if (needsMigration) {
-                    try (InputStream migration = getAssets().open("favorite-migrations.json")) {
-                        ByteArrayOutputStream migratedBytes = new ByteArrayOutputStream();
-                        byte[] buf = new byte[4096];
-                        int length;
-                        while ((length = migration.read(buf)) != -1) migratedBytes.write(buf, 0, length);
-                        JSONObject mapping = new JSONObject(migratedBytes.toString("UTF-8"));
-                        for (Iterator<String> keys = mapping.keys(); keys.hasNext();) {
-                            String previous = keys.next();
-                            if (startupFavorites.remove(previous)) startupFavorites.add(mapping.getString(previous));
-                        }
-                    }
                     boolean hasLegacyFavorites = false;
                     for (String favorite : startupFavorites) if (favorite.indexOf('\u0001') >= 0) { hasLegacyFavorites = true; break; }
                     if (hasLegacyFavorites) {

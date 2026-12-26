@@ -9,9 +9,9 @@ import java.util.*;
 import java.util.zip.*;
 
 public final class ImportChecks {
-    // Count the original source rows before redirects are merged.
+    // Pinned finished catalog for the release under test.
     static int bundledCount(Context app) throws Exception {
-        return 53_712 - EntryAliases.PAIRS.length + StorageScaleChecks.supplemental(app);
+        return 52_967;
     }
     static void require(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static byte[] zip(String csv, String path,byte[] audio) throws Exception {
@@ -108,8 +108,9 @@ public final class ImportChecks {
             require(plan.added==286&&plan.updated==0&&plan.audioAdded==67,"expansion counts");
             store.commit(plan);
             List<JSONObject> rows=store.load();
-            List<JSONObject> expected=new ArrayList<>(plan.rows);
-            EntryAliases.apply(expected);
+            List<JSONObject> expected=new ArrayList<>();
+            for (JSONObject row : plan.rows) expected.add(new JSONObject(row.toString()));
+            ImportCompatibility.get(app).reconcile(expected, IndexedDictionary.open(app));
             Map<String,JSONObject> persisted=((IndexedDictionary)rows).byId();
             for(JSONObject row:expected)require(persisted.containsKey(row.getString("id")),"persisted expansion");
             for(String name:plan.audio.keySet())decode(store,new JSONObject().put("audio_file",name));

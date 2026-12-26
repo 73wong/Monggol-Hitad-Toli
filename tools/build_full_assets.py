@@ -10,7 +10,7 @@ import subprocess
 import sys
 from zipfile import ZipFile
 
-from build_dictionary_db import merged_base
+from build_lite_assets import copy_runtime_assets
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app/src/main/assets"
@@ -54,12 +54,9 @@ def stage():
         verify_pack(stream, pin, ASSETS / "dictionary.db")
         if OUTPUT.exists():
             shutil.rmtree(OUTPUT)
-        shutil.copytree(ASSETS, OUTPUT, ignore=shutil.ignore_patterns(
-            "audio", "dictionary.json", "dictionary.db-*", "dictionary.db.tmp", ".DS_Store"))
-        # Keep intermediate reference targets for the independent Android JSON loader.
-        rows, _, _ = merged_base()
-        with (OUTPUT / "dictionary.json").open("w", encoding="utf-8") as out:
-            json.dump(rows, out, ensure_ascii=False, separators=(",", ":"))
+        copy_runtime_assets(OUTPUT)
+        shutil.copyfile(ASSETS / 'dictionary.db', OUTPUT / 'dictionary.db')
+        shutil.copyfile(ASSETS / 'dictionary-db-version.txt', OUTPUT / 'dictionary-db-version.txt')
         # Direct assets allow playback without unpacking the entire ZIP on the phone.
         with ZipFile(stream) as archive:
             archive.extractall(OUTPUT)

@@ -25,7 +25,7 @@ with Path('SHA256SUMS').open('w') as output:
                 lite = name == 'toli-lite.apk'
                 audio = {e.filename: (e.file_size, e.CRC) for e in archive.infolist()
                          if e.filename.startswith('assets/audio/')}
-                if audio != ({} if lite else expected) or ('assets/dictionary.json' in archive.namelist()) == lite:
+                if audio != ({} if lite else expected) or 'assets/dictionary.json' in archive.namelist():
                     raise ValueError('Wrong assets in '+name)
                 archive.getinfo('assets/dictionary.db')
         digest = hashlib.sha256()

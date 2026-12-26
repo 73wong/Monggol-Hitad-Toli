@@ -12,6 +12,7 @@ import android.widget.TextView;
 import java.util.List;
 
 public class RenderingChecks extends LocalImport {
+    private boolean typographyOnly;
     private boolean transfersOnly;
     private boolean voiceOnly;
     private boolean indexedOnly;
@@ -23,14 +24,21 @@ public class RenderingChecks extends LocalImport {
     private boolean storageOnly;
     private boolean searchOnly;
     private boolean navigationOnly;
-    private boolean streamingOnly;
+    private boolean streamingOnly, oldSnapshotOnly;
     @Override public void onCreate(Bundle arguments) {
+        typographyOnly = arguments != null && "true".equals(arguments.getString("typographyOnly"));
+        oldSnapshotOnly = arguments != null && "true".equals(arguments.getString("oldSnapshotOnly"));
         transfersOnly = arguments != null && "true".equals(arguments.getString("transfersOnly"));
         voiceOnly=arguments!=null&&"true".equals(arguments.getString("voiceOnly")); indexedOnly=arguments!=null&&"true".equals(arguments.getString("indexedOnly")); searchUiOnly=arguments!=null&&"true".equals(arguments.getString("searchUiOnly")); navigationOnly=arguments!=null&&"true".equals(arguments.getString("navigationOnly")); streamingOnly=arguments!=null&&"true".equals(arguments.getString("streamingOnly")); performanceOnly=arguments!=null&&"true".equals(arguments.getString("performanceOnly")); offlineOnly=arguments!=null&&"true".equals(arguments.getString("offlineOnly")); searchOnly=arguments!=null&&"true".equals(arguments.getString("searchOnly")); storageOnly=arguments!=null&&"true".equals(arguments.getString("storageOnly")); guideOnly=arguments!=null&&"true".equals(arguments.getString("guideOnly")); importMode=arguments!=null&&arguments.containsKey("token"); super.onCreate(arguments==null?new Bundle():arguments); }
     @Override public void onStart() {
         if(importMode){super.onStart();return;}
         Bundle result = new Bundle();
         try {
+            if (typographyOnly) {
+                result.putString("stream", DefinitionLayoutChecks.render(this) + "\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if (transfersOnly) {
                 ImportChecks.run(getTargetContext());
                 result.putString("stream", "PASS: dictionary ZIP export, legacy preview, audio round trip and invalid packages\n");
@@ -38,7 +46,8 @@ public class RenderingChecks extends LocalImport {
                 return;
             }
             if(voiceOnly){result.putString("stream",VoicePackChecks.run(getTargetContext())+"\n");finish(Activity.RESULT_OK,result);return;}
-            if(streamingOnly){result.putString("stream","PASS: "+OverlayStreamingChecks.run(getTargetContext())+"\n");finish(Activity.RESULT_OK,result);return;}
+            if(oldSnapshotOnly){result.putString("stream",CatalogChecks.oldSnapshot(getTargetContext())+"\n");finish(Activity.RESULT_OK,result);return;}
+            if(streamingOnly){result.putString("stream","PASS: "+CatalogChecks.run(getTargetContext())+"\n");finish(Activity.RESULT_OK,result);return;}
             if(indexedOnly){result.putString("stream",IndexedDictionaryChecks.run(getTargetContext())+"\n");finish(Activity.RESULT_OK,result);return;}
             if(searchUiOnly){result.putString("stream",SearchUiChecks.run(this)+"\n");finish(Activity.RESULT_OK,result);return;}
             if(navigationOnly){result.putString("stream",NavigationChecks.run(this)+"\n");finish(Activity.RESULT_OK,result);return;}
@@ -51,7 +60,7 @@ public class RenderingChecks extends LocalImport {
             SearchChecks.run();
             {
                 Throwable[] bracketError={null};
-                runOnMainSync(()->{try{BracketLayoutChecks.run(getTargetContext());}catch(Throwable e){bracketError[0]=e;}});
+                runOnMainSync(()->{try{BracketLayoutChecks.run(getTargetContext());DefinitionLayoutChecks.run(getTargetContext());}catch(Throwable e){bracketError[0]=e;}});
                 if(bracketError[0]!=null)throw new AssertionError(bracketError[0]);
             }
             ImportChecks.checkExpansion(getTargetContext(),getContext());
@@ -88,7 +97,7 @@ public class RenderingChecks extends LocalImport {
                 } catch (Throwable error) { failure[0] = error; }
             });
             if (failure[0] != null) throw new AssertionError(failure[0]);
-            result.putString("stream", "PASS: expansion 286 entries, 67 recordings decoded, optional-n families, repeated import; exact Unicode selection ranges and optional-ending bracket layout; all 21 downloaded recordings imported by ID and decoded; real source MP3 decoded and playback started; package round trip, stable IDs, partial updates, Unicode CSV, persistence, audio and invalid-package rejection; four contextual forms using source dictionary font match rotated native TextView pixels; suffix/MVS/FVS and mixed text preserved.\n");
+            result.putString("stream", "PASS: expansion 286 entries, 67 recordings decoded, optional-n families, repeated import; consistent semicolons and proverb breaks; exact Unicode selection ranges and optional-ending bracket layout; all 21 downloaded recordings imported by ID and decoded; real source MP3 decoded and playback started; package round trip, stable IDs, partial updates, Unicode CSV, persistence, audio and invalid-package rejection; four contextual forms using source dictionary font match rotated native TextView pixels; suffix/MVS/FVS and mixed text preserved.\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "FAIL: " + android.util.Log.getStackTraceString(error) + "\n");

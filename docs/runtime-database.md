@@ -1,15 +1,21 @@
 # Indexed runtime dictionary
 
-The Gradle `buildDictionaryDatabase` task runs `tools/build_dictionary_db.py` before packaging. Restore the [pinned text snapshot](building.md) first. It includes supplements, corrected headwords, pronunciations and Cyrillic spellings. Keep intermediate alias IDs until reference resolution completes. The generated SQLite database and SHA-256 version file are build artifacts, not source files to upload manually.
+## Publishing and packaging
 
-The builder applies the same supplemental entries, headword/pronunciation corrections, reviewed reference definitions, definition corrections, and confirmed aliases as the legacy Java loader. Original fields and stable entry IDs are retained in each JSON payload. Search normalization uses NFC; transliteration equivalences are limited to u/o, U/O, d/t, and g/k. Non-transliteration fields remain literal. Cyrillic alternatives are searched separately.
+Editorial work takes place in the lexicon lab. The compiler resolves references before merging aliases. In the v1.6.0 baseline, 53,712 original records and 295 additions form 54,007 intermediate records. Some intermediate IDs are needed to resolve other entries. Removing them early loses 184 resolved definitions. The lab checks those definitions by stable ID and SHA-256 before exporting 52,937 final entries.
 
-On first use, the bundled database is copied to private storage through a temporary file and verified against its packaged SHA-256. Later process starts reopen it. Rows are fetched on demand with a bounded 512-row cache. Exact and prefix lookups have B-tree indexes; contains and suffix operations scan normalized SQLite columns, preserving short queries and literal percent/underscore characters. This is not an FTS tokenizer migration. Candidate results are verified with the original Java SearchRules.
+The Android project uses the finished database directly. [Restore it](building.md) once. The Gradle task `verifyOfflineData` checks the pinned database and import metadata against [the manifest](../data/manifest.json). A new data release must provide a matching full database or an APK containing it, together with the matching manifest and import metadata.
 
-Imported dictionary JSON remains the authoritative editable data. A versioned sidecar index is generated once after an import or when the source timestamp, size, or bundled corrections change. Failed index construction does not overwrite source data. Import commits invalidate the current in-process index. CSV import and export retain their formats, and Favorites retain their existing storage and IDs.
+Both variants stage only runtime assets. The full APK keeps the database intact and includes the verified v2 recordings. The lite APK omits recordings and drops four search indexes from a temporary database copy. Each variant includes its own database digest. Neither ships the source dictionary JSON or editorial files.
 
-## Validation
+## Opening and searching
 
-Run the instrumentation runner with `-e indexedOnly true` to compare every field in all compiled entries with the legacy loader, compare search results, validate the lazy ID map, and test imported-index invalidation and CSV updates. Run `-e searchUiOnly true` and `-e navigationOnly true` for search and navigation UI regression coverage.
+On first use the app verifies a temporary copy of the packaged database against its digest. Lite builds the missing indexes locally. Later launches reopen the installed database. A bounded cache holds up to 512 rows. Exact and prefix searches use B-tree indexes. Contains and suffix searches scan normalized columns. Java SearchRules verifies candidates. Mongolian narrow no-break spaces and vowel separators remain distinct.
 
-Measure first database installation separately from reopening an installed database. Emulator debug timings are diagnostic comparisons, not release-build or physical-device performance guarantees. The compiled database adds storage; the full APK includes the merged base JSON for validation. The [lite APK](offline-distribution.md) omits that JSON and rebuilds the four search indexes after verifying the packaged database. Import previews retain a reference to the base list and store edits by position, so unchanged indexed rows stay on disk.
+## User data
+
+Imported JSON remains the editable source for user dictionaries. A versioned sidecar index is rebuilt after changes to the source or bundled data. Failed indexing leaves user data intact. The compatibility file contains IDs, reference paths and fingerprints of old values. It supports importing older snapshots and migrating favorites without shipping a second copy of the text. The finished catalog supplies replacement fields for recognized originals. Custom definitions take precedence.
+
+## Regression checks
+
+Run the [Android checks](offline-distribution.md) on a disposable emulator. The indexed suite replays the catalog through import, compares fields and search results, and exercises CSV updates and index invalidation. The optional `oldSnapshotOnly` suite reads an independent legacy fixture named `legacy.json` from the app's external files directory. Keep that fixture outside source control and the APK. Compare installation and reopening times separately.
