@@ -83,8 +83,8 @@
 
 ## 数据来源与致谢
 
-- **基础词库与真人录音**：主体词条、拉丁转写、察哈尔国际音标与原声录音整理自[栗林均在线《蒙汉词典（增订本）》](http://hkuri.cneas.tohoku.ac.jp/p01/mongol/list?groupId=12)（原纸本由内蒙古大学出版社 1999 年出版）。
-- **交叉校对参考**：西里尔拼写、现行词义与形态核验交叉参考了《蒙古语大详解词典》（<https://mongoltoli.mn/>）、《水晶词典》（<https://bolor-toli.com/>）及维基词典蒙古语词条（<https://mn.wiktionary.org/>）。
+- **基础词库与真人录音**：主体词条、转写、音标与录音整理自 [Web 版《蒙汉词典》](http://hkuri.cneas.tohoku.ac.jp/p01/mongol/list?groupId=12)。该版以《蒙汉词典（增订本）》（内蒙古大学出版社，1999 年）为底本，由日本东北大学东北亚研究中心与内蒙古大学蒙古学学院共同研发。
+- **交叉校对参考**：部分词形、转写、音标和释义据《蒙汉词典》（第三版）纸本校勘。西里尔拼写与现代用法另参考了《蒙古语大详解词典》（<https://mongoltoli.mn/>）、《水晶词典》（<https://bolor-toli.com/>）及维基词典蒙古语词条（<https://mn.wiktionary.org/>）。
 - **完整说明**：请参阅 [数据来源与致谢](docs/data-sources.md) 与 [第三方资源与许可声明](THIRD_PARTY_NOTICES.md)。
 
 ---

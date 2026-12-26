@@ -12,6 +12,7 @@ import java.util.function.IntConsumer;
 final class BottomSheet {
     final Dialog dialog;
     final LinearLayout content;
+    private final LinearLayout shell;
     private final Activity owner;
 
     BottomSheet(Activity a) {
@@ -19,7 +20,7 @@ final class BottomSheet {
         dialog = new Dialog(a);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        LinearLayout shell = new LinearLayout(a);
+        shell = new LinearLayout(a);
         shell.setOrientation(LinearLayout.VERTICAL);
         shell.setBackground(topSheetBackground());
 
@@ -41,6 +42,11 @@ final class BottomSheet {
         shell.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
 
         dialog.setContentView(shell);
+    }
+
+    // Keep navigation within reach when a long source list scrolls.
+    void pinHeader(View bar) {
+        shell.addView(bar, shell.getChildCount() - 1, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private int dp(int value) { return UiTheme.dp(owner, value); }

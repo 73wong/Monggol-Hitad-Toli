@@ -119,14 +119,25 @@ final class SearchUiChecks {
             ui(i,()->((EditText)field(a.results,"search")).setText("ХЯТАД"));
             NavigationChecks.await(i,()->!((List<?>)field(a.results,"visible")).isEmpty());
             checkPaging(i, a);
+            ui(i,()->((EditText)field(a.results,"search")).setText(""));
+            // Clearing the query can reveal a previously unmeasured history action.
+            NavigationChecks.await(i,()->!a.root.isLayoutRequested());
             ui(i,()->{
-                ((EditText)field(a.results,"search")).setText("");
                 screenshot(a,a.getWindow().getDecorView(),"search-home-zh.png");
                 bounds(a.root);
                 a.results.startupMenu.performClick();
                 check(text(a.root,"输入与转写指南")!=null,"Guide missing in settings");
                 check(desc(a.root,"返回") instanceof ImageButton && shownText(a.root,"返回")==null,
                         "Settings back control must be an accessible icon");
+                check(text(a.root,"设置").getParent()==desc(a.root,"返回").getParent(),"Settings title must share the back bar");
+                check(text(a.root,"数据来源与致谢")!=null && text(a.root,"GitHub 项目")!=null,"Missing project credits");
+                check(text(a.root,"《蒙汉词典》（第三版）")==null,"Do not expand sources on the settings page");
+                Dialog credits=a.settings.sources();
+                View panel=credits.getWindow().getDecorView();
+                check(text(panel,"Web 版《蒙汉词典》")!=null && text(panel,"《蒙汉词典》（第三版）")!=null
+                        && text(panel,"GitHub 校对资料")!=null,"Missing dictionary edition or dataset credits");
+                clickDesc(panel,"关闭");
+                check(!credits.isShowing(),"Cannot close sources");
                 clickDesc(a.root,"返回");
             });
             ui(i,()->{

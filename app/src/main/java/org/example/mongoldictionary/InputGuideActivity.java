@@ -146,8 +146,8 @@ public class InputGuideActivity extends Activity {
             srcHeading.setPadding(0, dp(16), 0, dp(4));
 
             String url = guide.getString("source");
-            String sourceLabel = tr("栗林均在线《蒙汉词典（增订本）》检索与转写说明",
-                    "Kuribayashi Online Mongolian–Chinese Dictionary (Rev. Ed.) — Transliteration Guide");
+            String sourceLabel = tr("Web 版《蒙汉词典》使用说明",
+                    "Mongolian–Chinese Dictionary · Guide to the web edition");
             TextView link = text(sourceLabel, 15, UiTheme.colors(this).INK);
             link.setTextIsSelectable(false);
             link.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
