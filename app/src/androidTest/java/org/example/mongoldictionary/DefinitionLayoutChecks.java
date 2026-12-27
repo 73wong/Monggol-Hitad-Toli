@@ -3,6 +3,10 @@ package org.example.mongoldictionary;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
@@ -24,7 +28,49 @@ final class DefinitionLayoutChecks {
         return Math.abs((a.x + a.breadth / 2) - (b.x + b.breadth / 2)) < 0.1f;
     }
 
+    private static void checkSenses(VerticalTextView view) {
+        float top = view.pieces.get(0).y;
+        float lastX = -1;
+        for (VerticalTextView.Piece p : view.pieces) {
+            if (!p.isCircled) continue;
+            check(p.x > lastX && Math.abs(p.y - top) < 1f, "Sense out of line: " + p.text);
+            lastX = p.x;
+        }
+    }
+
+    private static void checkHighlights(Context context) {
+        HomeScreen.HighlightTextView view = new HomeScreen.HighlightTextView(context);
+        view.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        view.setTextSize(14);
+        view.setLineSpacing(0, 1.34f);
+        String word = "ᠮᠣᠷᠢ";
+        for (String text : new String[]{"①拴马 " + word, word + " 马\n②马", "①马\n②" + word}) {
+            int start = text.indexOf(word);
+            view.setText(DictionaryFont.apply(context, text, 1.14f));
+            view.setHighlight(start, start + word.length(), Color.MAGENTA);
+            view.measure(View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+            RectF mark = new RectF();
+            view.draw(new Canvas() {
+                @Override public void drawRoundRect(RectF r, float rx, float ry, Paint paint) {
+                    if (paint.getColor() == Color.MAGENTA) mark.set(r);
+                }
+            });
+            float em = view.getTextSize();
+            int line = view.getLayout().getLineForOffset(start);
+            float baseline = view.getLayout().getLineBaseline(line);
+            check(Math.abs(mark.height() - 1.24f * em) < 1f, "Highlight height varies by line");
+            check(Math.abs(mark.centerY() - baseline + 0.35f * em) < 0.12f * em, "Off-center highlight");
+        }
+    }
+
     static void run(Context context) {
+        checkHighlights(context);
+        for (int h : new int[]{120, 480}) {
+            checkSenses(new VerticalTextView(context, "〔名〕〈史〉①甲 ②乙 ③丙 ◇例句 ④丁。", 19, h, true));
+        }
         String mix = "啊! 吗? ᠡ！ ᠲᠠ \u200dᠤᠤ? (本段:16b) [ʊː] 1.2";
         String glyphs = "啊！ 吗？ ᠡ! ᠲᠠ \u200dᠤᠤ? (本段:16b) [ʊː] 1.2";
         check(VerticalTextView.definitionSymbols(mix).equals(glyphs), "mixed punctuation");
@@ -84,6 +130,9 @@ final class DefinitionLayoutChecks {
             SearchUiChecks.ui(i, () -> run(a));
             for (String[] sample : new String[][] {
                     {"mori", "entry-f655db43-3670-55ae-b3f6-3307a1a9dee7"},
+                    {"nom", "entry-caee3808-a32a-5f57-b44d-e22598f750c7"},
+                    {"mal", "entry-7db7c166-f72d-59b9-9ad7-2c64dbed2693"},
+                    {"sulde", "entry-3ac4e8e7-04b8-5894-a0e3-cb46c77f4ef6"},
                     {"camel", "entry-fff3ada5-0864-5982-a719-b73f8086d6bf"},
                     {"adage", "entry-cb397359-dbf7-5d9c-9cde-12d49f56218e"},
                     {"age", "entry-supplement-149-siduleng-mori"}}) {
@@ -93,6 +142,7 @@ final class DefinitionLayoutChecks {
                 SearchUiChecks.ui(i, () -> {
                     VerticalTextView view = findText(a.root, ReferenceDefinitions.text(row));
                     check(view != null && view.getWidth() > 0, "missing definition " + sample[0]);
+                    checkSenses(view);
                     SearchUiChecks.screenshot(a, a.getWindow().getDecorView(), sample[0]+".png");
                     if (view.source.contains("◇")) {
                         HorizontalScrollView panel = (HorizontalScrollView)view.getParent();

@@ -671,12 +671,15 @@ final class HomeScreen extends DictionaryScreen {
         return cut <= 2 ? 0 : cut;
     }
 
-    private static final class HighlightTextView extends TextView {
+    static final class HighlightTextView extends TextView {
         private final android.graphics.Paint hlPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RectF hlRect = new android.graphics.RectF();
         private int hlStart = -1, hlEnd = -1;
 
-        HighlightTextView(android.content.Context context) { super(context); }
+        HighlightTextView(android.content.Context context) {
+            super(context);
+            setIncludeFontPadding(false);
+        }
 
         void setHighlight(int start, int end, int color) {
             this.hlStart = start;
@@ -694,11 +697,13 @@ final class HomeScreen extends DictionaryScreen {
                 if (s < e) {
                     float density = getResources().getDisplayMetrics().density;
                     float padX = 3f * density;
-                    float radius = 5.5f * density;
-                    float spacingMult = Math.max(1f, getLineSpacingMultiplier());
+                    // Line boxes include fallback font metrics and (except on the last line)
+                    // extra leading. Anchor all matches to the same em box at the baseline.
+                    float radius = 4f * density;
+                    float halfHeight = getTextSize() * 0.62f;
+                    float centerOffset = (getPaint().ascent() + getPaint().descent()) * 0.5f;
                     int lineFirst = layout.getLineForOffset(s);
                     int lineLast = layout.getLineForOffset(e - 1);
-                    int lineCount = layout.getLineCount();
                     canvas.save();
                     canvas.translate(getTotalPaddingLeft() - getScrollX(), getTotalPaddingTop() - getScrollY());
                     for (int line = lineFirst; line <= lineLast; line++) {
@@ -709,10 +714,11 @@ final class HomeScreen extends DictionaryScreen {
                         int le = Math.min(e, visEnd);
                         if (ls >= le) continue;
                         float x0 = layout.getPrimaryHorizontal(ls);
-                        float x1 = le >= visEnd ? layout.getLineRight(line) : layout.getPrimaryHorizontal(le);
-                        float top = layout.getLineTop(line);
-                        float rawH = (layout.getLineBottom(line) - top) / (line < lineCount - 1 ? spacingMult : 1f);
-                        hlRect.set(Math.min(x0, x1) - padX, top + 0.5f * density, Math.max(x0, x1) + padX, top + rawH - 0.5f * density);
+                        float x1 = le == layout.getLineEnd(line) && ellipsis == 0
+                                ? layout.getLineRight(line) : layout.getPrimaryHorizontal(le);
+                        float center = layout.getLineBaseline(line) + centerOffset;
+                        hlRect.set(Math.min(x0, x1) - padX, center - halfHeight,
+                                Math.max(x0, x1) + padX, center + halfHeight);
                         canvas.drawRoundRect(hlRect, radius, radius, hlPaint);
                     }
                     canvas.restore();

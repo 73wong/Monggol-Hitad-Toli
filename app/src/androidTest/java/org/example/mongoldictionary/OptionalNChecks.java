@@ -78,22 +78,14 @@ final class OptionalNChecks {
             VerticalTextView.Piece pos2Close = findPiece(def, "〕", pos2.start + 1);
             VerticalTextView.Piece bow = findPiece(def, "弓", pos2.start + 1);
             check(pos2Close != null && bow != null, "Missing measure-word content");
-            // Compact layout binds a POS tag to its first sense. Short senses can share a column.
-            check(sameColumn(pos1, pos1Close) && sameColumn(pos1Close, s1)
-                    && s1.y >= pos1Close.y + pos1Close.advance, "Noun tag must lead the first sense");
+            check(sameColumn(pos1, pos1Close), "Split noun tag");
             check(sameColumn(pos2, pos2Close) && sameColumn(pos2Close, bow)
                     && bow.y >= pos2Close.y + pos2Close.advance, "Measure-word tag must lead its definition");
-            for (VerticalTextView.Piece marker : new VerticalTextView.Piece[]{s2, s3}) {
-                // Separating spaces keep source offsets but have no laid-out coordinates.
-                int prior = def.pieces.indexOf(marker) - 1;
-                while (prior >= 0 && def.pieces.get(prior).text.trim().isEmpty()) prior--;
-                check(prior >= 0, "Missing preceding sense");
-                VerticalTextView.Piece previous = def.pieces.get(prior);
-                if (sameColumn(previous, marker)) {
-                    check(marker.y > previous.y + previous.advance, "Compact sense needs vertical spacing");
-                } else {
-                    check(marker.x > previous.x && Math.abs(marker.y - pos1.y) < 1f, "New sense column must start at the top");
-                }
+            VerticalTextView.Piece previous = pos1;
+            for (VerticalTextView.Piece marker : new VerticalTextView.Piece[]{s1, s2, s3}) {
+                check(marker.x > previous.x && Math.abs(marker.y - pos1.y) < 1f,
+                        "All numbered senses must start in separate, top-aligned columns");
+                previous = marker;
             }
             VerticalTextView.Piece arc = findPiece(def, "弧", s3.start + 1);
             check(arc != null && pos2.x > arc.x && Math.abs(pos2.y - pos1.y) < 1f, "New POS must start in its own column");

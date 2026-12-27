@@ -1,10 +1,14 @@
-# Toli — Mongolian–Chinese Dictionary (Monggol Hitad Toli)
+# Toli · Mongolian–Chinese Dictionary
 
-**A clean, offline-first Android dictionary pairing Traditional Mongolian vertical script with Khalkha Cyrillic and Chinese definitions.**
+An offline dictionary for Android. Look up words in traditional Mongolian script, Mongolian Cyrillic, Latin transliteration or Chinese.
 
-[中文说明](README.md) · [Releases & Downloads](https://github.com/73wong/mongolian-chinese-dictionary/releases) · [Building from Source](docs/building.md) · [Data Sources](docs/data-sources.md) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+[中文说明](README.md) · [Downloads](https://github.com/73wong/mongolian-chinese-dictionary/releases) · [Building from source](docs/building.md) · [Sources and acknowledgments](docs/data-sources-en.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
----
+| Search for mori | Horse · mori(n) | Book · nom | Livestock · mal |
+| :---: | :---: | :---: | :---: |
+| ![Highlighted matches in the results list](docs/screenshots/search.png) | ![Two forms of the word for horse](docs/screenshots/mori.png) | ![Numbered senses and examples for book](docs/screenshots/nom.png) | ![Vertical text in the entry for livestock](docs/screenshots/mal.png) |
+
+*Toli Lite on a Samsung phone.*
 
 ## Downloads
 
@@ -20,51 +24,42 @@ Full includes all recordings. Lite users who already imported the v2 voice pack 
 
 ---
 
-## Key Metrics (v1.7.0)
+## Dictionary coverage in v1.7.0
 
 IPA and audio counts include pronunciations available through cross-references.
 
-| Metric | v1.7.0 Released |
+| Measure | v1.7.0 |
 |---|---:|
 | Total dictionary entries (deduplicated) | 53,082 |
-| Khalkha Cyrillic mappings | 51,359 |
+| Entries with Cyrillic spellings | 51,359 |
 | Cyrillic coverage | 96.75% |
-| IPA pronunciation coverage | 50,594 (95.31%) |
+| Entries with IPA transcriptions | 50,594 (95.31%) |
 | Entries with voice recordings | 25,916 |
 | Lite APK size | 18.5 MB |
 | Full APK size | 252.6 MB |
 
 ---
 
-## Core Capabilities
+## Using Toli
 
-- **Traditional Mongolian Vertical Rendering & Selection**: Custom `VerticalTextView` layout with embedded Mongolian fonts supporting vertical script display, handle-based partial selection, and clipboard copy inside definitions and examples.
-- **Multi-Script Search**: Search by Traditional Mongolian, transliteration, or Cyrillic. All Fields includes Chinese definitions and examples. Results load as you scroll.
-- **Structured Entry Cards**: Displays Traditional script, Kuribayashi transliteration, Khalkha Cyrillic, IPA pronunciation, Chinese definitions, and contextual examples together.
-- **Offline Human Voice Playback**: Opus-encoded recordings playable offline in Full builds or imported via `toli-voice-v2.zip` in Lite builds.
-- **Favorites, History & Data Portability**: Offline favorites, recent lookup history, and dictionary/backup import-export (see [Import Guide](docs/import-guide.md)).
+- Search in either Mongolian script or use Latin transliteration. Choose **All fields** to search Chinese definitions and examples as well.
+- Read traditional Mongolian vertically. Long-press a word and drag the selection handles to copy part of a definition or example.
+- Compare written forms with pronunciations. The IPA transcriptions follow Chakhar pronunciation. Cyrillic spellings generally reflect Khalkha usage.
+- Listen to recordings offline with the Full edition or import the voice pack into Lite. Both editions include the same entries. Lite builds its search indexes on first launch.
+- Save favorites and [back up your lookup history](docs/import-guide.md) on your device.
 
----
+## Editorial work
 
-## Milestones & Ongoing Curation
+When I started, 26,679 entries had Cyrillic spellings. By v1.7.0 that number had risen to 51,359. I also checked transcriptions against print sources, corrected errors in digitized text and grouped forms with and without a final *n* where they belong to the same entry. I am still checking spellings and Chinese definitions.
 
-- Expanded Khalkha Cyrillic coverage from an initial **26,679** correspondences to **51,359** (96.75%) and IPA pronunciation coverage to **50,594** (95.31%) as of v1.7.0.
-- Engineered vertical selection handles and mixed Chinese/Mongolian inline rendering without external Android UI dependencies.
-- Normalized Kuribayashi transliterations, optional-`n` nominal forms, historical scan typos, duplicate entries, and Chinese sense ordering.
-- Compressed the 25,910-entry audio archive into `toli-voice-v2.zip` to support lightweight distribution alongside a complete offline APK.
-- Continues systematic dual-transliteration convergence and print-dictionary verification in a separate private curation workflow.
+## Sources and acknowledgments
 
----
+Most headwords, transliterations, IPA transcriptions, Chinese definitions and recordings come from the [online edition of the *Mongolian–Chinese Dictionary*](http://hkuri.cneas.tohoku.ac.jp/p01/mongol/list?groupId=12). The online edition is based on the 1999 revised and expanded edition of *蒙汉词典*. The Center for Northeast Asian Studies at Tohoku University and the School of Mongolian Studies at Inner Mongolia University developed it jointly, with technical support from ALMAS Inc.
 
-## Lite vs. Full Edition
+I checked selected entries against the third edition of the *Mongolian–Chinese Dictionary*, published by Inner Mongolia University Press in October 2024. I also used [*Монгол хэлний их тайлбар толь*](https://mongoltoli.mn/), [Bolor Toli](https://bolor-toli.com/) and [Mongolian Wiktionary](https://mn.wiktionary.org/) to check spellings, meanings and usage.
 
-Both editions contain the same entries and share the same search engine, interface and favorites. Lite creates its search indexes on first launch. Choose **Full** (`252.6 MB`) for instant offline pronunciation on install, or **Lite** (`18.5 MB`) if you prefer a compact APK and optional post-install import of `toli-voice-v2.zip`.
+My thanks to Hitoshi Kuribayashi, the dictionary editors, the speakers who recorded the pronunciations and the teams who made these resources available online. The [source notes](docs/data-sources-en.md) give full bibliographic details and credit the contributors to the datasets and tools used in editing Toli.
 
----
+## License
 
-## Data Sources & Licensing Scope
-
-Core entries, transliterations, IPA and recordings come from the [web edition of the Mongolian–Chinese Dictionary](http://hkuri.cneas.tohoku.ac.jp/p01/mongol/list?groupId=12), developed by Tohoku University’s Center for Northeast Asian Studies and Inner Mongolia University’s School of Mongolian Studies. It is based on the expanded print edition (Inner Mongolia University Press, 1999). We checked selected entries against the third print edition. Additional references include *Монгол хэлний их тайлбар толь*, *Bolor Toli*, Mongolian Wiktionary and the [datasets listed in the source notes](docs/data-sources.md).
-
-- **Application Source Code**: Original Android source code and build tooling in this repository are licensed under the [Apache License 2.0](LICENSE) (`Copyright 2026 73wong`).
-- **Third-Party Data, Audio & Fonts**: The `Apache-2.0` license applies only to original application code and tooling. Redistribution rights for third-party dictionary corpus and audio files remain unconfirmed; font licenses are preserved in `app/src/main/assets/fonts/`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [Data Sources](docs/data-sources.md) before redistributing derived bundles.
+The original Android code and build tools are licensed under the [Apache License 2.0](LICENSE). Third-party dictionary content, recordings and fonts are subject to their own terms. Permission to redistribute the dictionary data and recordings has yet to be confirmed. See the [third-party notices](THIRD_PARTY_NOTICES.md).

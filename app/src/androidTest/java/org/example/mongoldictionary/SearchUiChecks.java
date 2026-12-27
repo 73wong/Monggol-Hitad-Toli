@@ -131,11 +131,11 @@ final class SearchUiChecks {
                         "Settings back control must be an accessible icon");
                 check(text(a.root,"设置").getParent()==desc(a.root,"返回").getParent(),"Settings title must share the back bar");
                 check(text(a.root,"数据来源与致谢")!=null && text(a.root,"GitHub 项目")!=null,"Missing project credits");
-                check(text(a.root,"《蒙汉词典》（第三版）")==null,"Do not expand sources on the settings page");
+                check(text(a.root,"《蒙汉词典》· 第三版")==null,"Do not expand sources on the settings page");
                 Dialog credits=a.settings.sources();
                 View panel=credits.getWindow().getDecorView();
-                check(text(panel,"Web 版《蒙汉词典》")!=null && text(panel,"《蒙汉词典》（第三版）")!=null
-                        && text(panel,"GitHub 校对资料")!=null,"Missing dictionary edition or dataset credits");
+                check(text(panel,"《蒙汉词典》· 网络版")!=null && text(panel,"《蒙汉词典》· 第三版")!=null
+                        && text(panel,"校对数据与工具")!=null && shownContains(panel,"978-7-5665-2225-2")!=null,"Missing dictionary edition or dataset credits");
                 clickDesc(panel,"关闭");
                 check(!credits.isShowing(),"Cannot close sources");
                 clickDesc(a.root,"返回");
@@ -266,6 +266,12 @@ final class SearchUiChecks {
                 check(text(a.root,"Monggol Hitad Toli").getCurrentTextColor()==colors.INK,"Title contrast");
                 check(((ListView)field(a.results,"list")).getOnItemLongClickListener()==null,"Unexpected search result long-click listener");
                 org.json.JSONObject entry=a.entries.get(0);
+                Dialog credits=a.settings.sources();
+                View panel=credits.getWindow().getDecorView();
+                check(text(panel,"Mongolian–Chinese Dictionary, 3rd ed.")!=null
+                        && shownContains(panel,"October 2024")!=null && shownContains(panel,"978-7-5665-2225-2")!=null
+                        && text(panel,"Datasets and tools")!=null,"English source information missing");
+                clickDesc(panel,"Close");
                 Dialog[] sheets={a.settings.languagePicker(),
                         a.settings.transliterationPicker(),a.transfers.packages()};
                 View transfers = sheets[sheets.length-1].getWindow().getDecorView();

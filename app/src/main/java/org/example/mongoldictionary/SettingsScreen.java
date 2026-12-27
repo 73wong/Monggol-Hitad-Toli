@@ -210,26 +210,30 @@ final class SettingsScreen extends DictionaryScreen {
         list.setPadding(dp(20), 0, dp(20), dp(22));
 
         LinearLayout base = header(list, tr("底本与电子化"), null);
-        description(base, tr("《蒙汉词典（增订本）》"),
-                tr("内蒙古大学蒙古学研究院蒙古语文研究所编，内蒙古大学出版社，1999 年。"), null);
-        description(base, tr("Web 版《蒙汉词典》"),
-                tr("日本东北大学东北亚研究中心与内蒙古大学蒙古学学院共同研发，ALMAS 提供技术支持。主体词条、转写、音标及录音整理自该站。"),
+        description(base, tr("《蒙汉词典》· 增订本"),
+                tr("内蒙古大学蒙古学研究院蒙古语文研究所编\n内蒙古大学出版社，1999 年"), null);
+        description(base, tr("《蒙汉词典》· 网络版"),
+                tr("日本东北大学东北亚研究中心与内蒙古大学蒙古学学院共同研发，ALMAS 提供技术支持。Toli 的主要词条、转写、音标、释义和录音来自该版。"),
                 "http://hkuri.cneas.tohoku.ac.jp/p01/mongol/list?groupId=12");
 
         LinearLayout refs = header(list, tr("校勘与释义参考"), null);
-        description(refs, tr("《蒙汉词典》（第三版）"), tr("据纸本核对部分词形、转写、音标及释义。"), null);
+        description(refs, tr("《蒙汉词典》· 第三版"), tr("内蒙古大学蒙古学学院蒙古语文研究所编著\n内蒙古大学出版社，2024 年 10 月\nISBN 978-7-5665-2225-2\n用于核对部分词形、转写、音标和释义。"), null);
         description(refs, tr("《蒙古语大详解词典》"), tr("蒙古国科学院语言文学研究所 · 西里尔拼写及词义"), "https://mongoltoli.mn/");
-        description(refs, tr("《水晶词典》"), tr("Bolor Toli · 多语释义与现代用法"), "https://bolor-toli.com/");
-        description(refs, tr("维基词典"), tr("蒙古语词条 · 拼写与例证"), "https://mn.wiktionary.org/");
+        description(refs, tr("Bolor Toli"), tr("Bolorsoft · 多语释义与现代用法"), "https://bolor-toli.com/");
+        description(refs, tr("蒙古语维基词典"), tr("蒙古语词条 · 拼写与例证"), "https://mn.wiktionary.org/");
 
-        LinearLayout repos = header(list, tr("GitHub 校对资料"), null);
+        LinearLayout repos = header(list, tr("校对数据与工具"), null);
         description(repos, "suragch / mongolian-datasets", tr("Greg Eck 与 Mazaalai 数据集 · 传统蒙古文与西里尔文对照"),
                 "https://github.com/suragch/mongolian-datasets");
+        description(repos, "bataak / dict-mn", tr("Batmunkh Dorjgotov · 西里尔蒙古文拼写词表"),
+                "https://github.com/bataak/dict-mn");
+        description(repos, "Kaikki.org · Wiktextract", tr("从英语维基词典提取的蒙古语词形与释义"),
+                "https://kaikki.org/dictionary/Mongolian/index.html");
         description(repos, "mongol-surah / toli-audios", tr("仅用词头编号表定位词条，未采用该项目的录音。"),
                 "https://github.com/mongol-surah/toli-audios");
         description(repos, "nyambayar0118 / artificial_intelligence_project", tr("蒙古语释义快照 · 核对义项与例证"),
                 "https://github.com/nyambayar0118/artificial_intelligence_project");
-        TextView thanks = label(tr("感谢各词典编者、录音者及数据整理者。Toli 为独立开源项目。"), 13, UiTheme.colors(host).INK_SECONDARY);
+        TextView thanks = label(tr("感谢栗林均先生、各词典编者、录音者及数据整理者。Toli 为独立开源项目。"), 13, UiTheme.colors(host).INK_SECONDARY);
         thanks.setPadding(dp(4), dp(16), dp(4), 0);
         list.addView(thanks);
         sheet.open();

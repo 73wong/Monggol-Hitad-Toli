@@ -608,6 +608,8 @@ public final class VerticalTextView extends View {
         int prefixLimit = Math.min(n, start + 12);
         while (i < prefixLimit) {
             String t = pieces.get(i).text;
+            // Do not absorb a new sense into a preceding domain tag (e.g. 〈史〉①).
+            if (highlightSyntax && i > start && isSenseNumber(t)) return i;
             if (isSenseNumber(t) || (highlightSyntax && t.equals("◇"))) {
                 i++;
                 consumedPrefix = true;
@@ -793,19 +795,6 @@ public final class VerticalTextView extends View {
         }
     }
 
-    private float senseAdvanceUntilNext(int senseStart, float maxBudget) {
-        float sum = 0f;
-        for (int j = senseStart; j < pieces.size(); j++) {
-            Piece p = pieces.get(j);
-            if (j > senseStart && (p.text.equals("\n") || p.text.equals("〔") || p.text.equals("◇") || isSenseNumber(p.text))) {
-                break;
-            }
-            sum += flowAdvance(j);
-            if (sum > maxBudget) return sum;
-        }
-        return sum;
-    }
-
     private float exampleClauseAdvance(int clauseStart, float maxBudget) {
         float sum = 0f;
         for (int j = clauseStart; j < pieces.size(); j++) {
@@ -821,14 +810,11 @@ public final class VerticalTextView extends View {
 
     private void arrange() {
         float x = inset, y = inset, breadth = 0;
-        float usableH = Math.max(textSizePx, contentHeight - 2 * inset);
         maxColumnBottom = inset;
         List<Piece> column = new ArrayList<>();
         int groupLimit = 0;
         boolean inExample = false;
         boolean justExampleSep = false;
-        boolean inPosTag = false;
-        boolean colHasOnlyPos = false;
         for (int i = 0; i < pieces.size(); i++) {
             Piece piece = pieces.get(i);
             boolean beginning = i >= groupLimit;
@@ -851,8 +837,6 @@ public final class VerticalTextView extends View {
                     column.clear();
                     inExample = false;
                     justExampleSep = false;
-                    inPosTag = false;
-                    colHasOnlyPos = false;
                 } else if (y > inset) {
                     y += flowAdvance(i);
                 }
@@ -862,11 +846,7 @@ public final class VerticalTextView extends View {
             boolean isPosStart = highlightSyntax && beginning && piece.text.equals("〔");
             boolean isDiamond = highlightSyntax && beginning && piece.text.equals("◇");
             boolean isSenseStart = highlightSyntax && beginning && isSenseNumber(piece.text);
-            if (isPosStart) {
-                inExample = false;
-                justExampleSep = false;
-                inPosTag = true;
-            } else if (isSenseStart) {
+            if (isPosStart || isSenseStart) {
                 inExample = false;
                 justExampleSep = false;
             } else if (isDiamond) {
@@ -876,22 +856,8 @@ public final class VerticalTextView extends View {
 
             boolean startPosSection = isPosStart && y > inset;
             boolean breakForDiamond = isDiamond && y > inset;
-            boolean breakForSense = false;
-            float senseGap = 0f;
-            if (isSenseStart && !colHasOnlyPos && y > inset + textSizePx * 1.2f) {
-                senseGap = textSizePx * 0.85f;
-                float remaining = (contentHeight - inset) - (y + senseGap);
-                boolean fitsCompact = (y - inset) <= usableH * 0.42f
-                        && remaining > 0f
-                        && senseAdvanceUntilNext(i, remaining + 1f) <= remaining;
-                if (!fitsCompact) {
-                    breakForSense = true;
-                    senseGap = 0f;
-                }
-            }
-            if (isSenseStart && colHasOnlyPos) {
-                colHasOnlyPos = false;
-            }
+            // The POS tag heads a numbered block. Even short senses start at the same top edge.
+            boolean breakForSense = isSenseStart && y > inset;
 
             boolean breakForExampleClause = false;
             if (highlightSyntax && beginning && justExampleSep && inExample && !isPosStart && !isSenseStart && !isDiamond) {
@@ -905,7 +871,7 @@ public final class VerticalTextView extends View {
             }
             if (beginning) justExampleSep = false;
 
-            boolean overflowBreak = beginning && y > inset && y + senseGap + required > contentHeight - inset;
+            boolean overflowBreak = beginning && y > inset && y + required > contentHeight - inset;
             if (startPosSection || breakForDiamond || breakForSense || breakForExampleClause || overflowBreak) {
                 center(column, x, breadth);
                 maxColumnBottom = Math.max(maxColumnBottom, y);
@@ -915,15 +881,6 @@ public final class VerticalTextView extends View {
                 y = hangContinuation ? (inset + textSizePx * 0.85f) : inset;
                 breadth = 0;
                 column.clear();
-                colHasOnlyPos = isPosStart;
-            } else if (senseGap > 0f) {
-                y += senseGap;
-            } else if (isPosStart && column.isEmpty()) {
-                colHasOnlyPos = true;
-            }
-
-            if (!inPosTag && !isPosStart && !isSenseStart) {
-                colHasOnlyPos = false;
             }
 
             piece.y = y;
@@ -933,7 +890,6 @@ public final class VerticalTextView extends View {
 
             if (highlightSyntax) {
                 if (piece.text.equals("〕")) {
-                    inPosTag = false;
                     y += textSizePx * 0.32f;
                 } else if (piece.text.equals("：") || piece.text.equals(":")) {
                     inExample = true;

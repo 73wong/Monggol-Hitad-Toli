@@ -11,7 +11,7 @@ import java.util.zip.*;
 public final class ImportChecks {
     // Pinned finished catalog for the release under test.
     static int bundledCount(Context app) throws Exception {
-        return 52_967;
+        return 53_087;
     }
     static void require(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static byte[] zip(String csv, String path,byte[] audio) throws Exception {
