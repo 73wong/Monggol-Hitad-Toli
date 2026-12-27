@@ -11,9 +11,7 @@
 
 ## 1. 恢复成品词库
 
-### v1.7.0 与当前 main 分支
-
-本地已有成品词库时，只需执行下方的校验命令。新工作区请下载 [v1.7.0 成品词库 dictionary.db](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/dictionary.db)（80.4 MB），并使用下方命令按[清单](../data/manifest.json)核验。版本不同时，应选用与检出提交匹配的成品库。
+新工作区请下载 [v1.7.0 成品词库 dictionary.db](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/dictionary.db)（80.4 MB）。在项目根目录运行以下命令，按当前提交的[清单](../data/manifest.json)恢复并校验词库。已有成品词库时只需运行第二条命令。
 
 ```sh
 python3 -B tools/restore_data.py /path/to/dictionary.db
@@ -23,16 +21,6 @@ python3 -B tools/restore_data.py --check
 如果有与清单匹配的全量 APK，也可将第一条命令的输入换成该 APK。脚本只提取 `assets/dictionary.db`，核对数据库和导入兼容文件的 SHA-256，检查条数、位置及 SQLite 完整性。遇到已有的不同数据库会停止。轻量 APK 的索引已精简，不能当作全量数据库输入。
 
 轻量版只需恢复一次数据库。全量版还需 [toli-voice-v2.zip](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/toli-voice-v2.zip)。下载文件建议保存在源码目录外。日常构建无需审校底稿、历史覆盖文件或词库实验室环境。
-
-### 仅复现固定标签 v1.6.0
-
-检出该标签时使用 [toli-base-v1.6.0.zip](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.6.0/toli-base-v1.6.0.zip)。在全新的标签目录中校验后解压，跳过标签内的旧恢复脚本，然后执行第 2 节的构建命令。
-
-```sh
-base=/path/to/toli-base-v1.6.0.zip
-printf '%s  %s\n' 'f21abfe0f4092a98deaf17cdea588480cd48d746cb85ddd8a1791ad97f5ccf21' "$base" | shasum -a 256 -c - &&
-  unzip -n "$base" dictionary.json -d app/src/main/assets
-```
 
 ## 2. 构建轻量版（`lite`）与全量版（`full`）
 
