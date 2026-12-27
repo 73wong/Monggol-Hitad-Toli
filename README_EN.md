@@ -30,10 +30,10 @@ IPA and audio counts include pronunciations available through cross-references.
 
 | Measure | v1.7.0 |
 |---|---:|
-| Total dictionary entries (deduplicated) | 53,082 |
-| Entries with Cyrillic spellings | 51,359 |
+| Total dictionary entries (deduplicated) | 53,087 |
+| Entries with Cyrillic spellings | 51,364 |
 | Cyrillic coverage | 96.75% |
-| Entries with IPA transcriptions | 50,594 (95.31%) |
+| Entries with IPA transcriptions | 50,599 (95.31%) |
 | Entries with voice recordings | 25,916 |
 | Lite APK size | 18.5 MB |
 | Full APK size | 252.6 MB |
@@ -50,7 +50,7 @@ IPA and audio counts include pronunciations available through cross-references.
 
 ## Editorial work
 
-When I started, 26,679 entries had Cyrillic spellings. By v1.7.0 that number had risen to 51,359. I also checked transcriptions against print sources, corrected errors in digitized text and grouped forms with and without a final *n* where they belong to the same entry. I am still checking spellings and Chinese definitions.
+When I started, 26,679 entries had Cyrillic spellings. By v1.7.0 that number had risen to 51,364. I also checked transcriptions against print sources, corrected errors in digitized text and grouped forms with and without a final *n* where they belong to the same entry. I am still checking spellings and Chinese definitions.
 
 ## Sources and acknowledgments
 

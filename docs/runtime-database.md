@@ -2,7 +2,7 @@
 
 ## Publishing and packaging
 
-Editorial work takes place in the lexicon lab. The compiler resolves references before merging aliases. In v1.7.0, 53,712 original records and 440 additions form 54,152 intermediate records. Some intermediate IDs are needed to resolve other entries. Removing them early loses 184 resolved definitions. The lab checks those definitions by stable ID and SHA-256 before exporting 53,082 final entries.
+Editorial work takes place in the lexicon lab. The compiler resolves references before merging aliases. In v1.7.0, 53,712 original records and 445 additions form 54,157 intermediate records. Some intermediate IDs are needed to resolve other entries. Removing them early loses 184 resolved definitions. The lab checks those definitions by stable ID and SHA-256 before exporting 53,087 final entries.
 
 The Android project uses the finished database directly. [Restore it](building.md) once. The Gradle task `verifyOfflineData` checks the pinned database and import metadata against [the manifest](../data/manifest.json). A new data release must provide a matching full database or an APK containing it, together with the matching manifest and import metadata.
 
