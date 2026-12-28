@@ -75,10 +75,9 @@ def prepare_assets(directory, voice, info):
     shutil.copyfile(ASSETS / 'dictionary.db', directory / 'dictionary.db')
     (directory / 'SHA256SUMS').write_text(checks.checksums(directory), encoding='ascii')
     recordings = verify_assets(directory, info, fresh=True)
-    checks.drafts(directory, info, recordings)
-    checks.sync_readme_stats(
-        ROOT, checks.coverage(directory / 'dictionary.db'), info[2],
-        directory / 'toli-lite.apk', directory / 'toli-full.apk')
+    counts = checks.coverage(directory / 'dictionary.db')
+    checks.drafts(directory, info, recordings, counts)
+    return checks.release_docs(ROOT, directory, info[2], recordings, counts)
 
 
 def sign(unsigned, signed):
@@ -127,6 +126,7 @@ def main():
         if args.published:
             checks.verify_published(args.verify_dir, 'v' + info[2])
         return
+    checks.check_release_pin(ROOT, info[2])
     for cmd in (['tools/preflight_repo.py'], ['tools/restore_data.py', '--check'],
                 ['-m', 'unittest', 'discover', '-s', 'tools']):
         subprocess.run([sys.executable, '-B', *cmd], cwd=ROOT, check=True)
@@ -152,13 +152,15 @@ def main():
             signed = directory / f'toli-{variant}.apk'
             sign(ROOT / folder / 'outputs/apk/release/app-release-unsigned.apk', signed)
         voice = Path(os.environ.get('TOLI_VOICE_V2', DEFAULT_PACK)).expanduser()
-        prepare_assets(directory, ROOT / voice, info)
+        docs = prepare_assets(directory, ROOT / voice, info)
         destination = OUT / label
         if destination.exists():
             raise FileExistsError(destination)
         bundle.rename(destination)
+    for path, content in docs.items():
+        path.write_text(content, encoding='utf-8')
     print(f'Verified release assets in {destination / "assets"}')
-    print('Review RELEASE.md and README-stats.md before manually publishing.')
+    print(f'Review docs/releases/v{info[2]}.md, both READMEs and docs/building.md before publishing.')
 
 
 if __name__ == '__main__':

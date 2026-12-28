@@ -1,8 +1,12 @@
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import build_signed_release as build
 
 import release_checks as checks
 
@@ -53,38 +57,91 @@ class ReleaseTest(unittest.TestCase):
                 checks.check_version(data, info, lite)
 
     def test_drafts_count_resolved_fields_and_stay_outside_upload(self):
-        self.assertEqual(checks.coverage(self.db), dict(total=1, ipa=1, cyrillic=1, audio=1))
-        checks.drafts(self.assets, ('toli', '25', '1.7.0'), 1)
+        counts = checks.coverage(self.db)
+        self.assertEqual(counts, dict(total=1, ipa=1, cyrillic=1, audio=1))
+        checks.drafts(self.assets, ('toli', '25', '1.7.0'), 1, counts)
         checks.validate_inventory(self.assets)
         text = (self.assets.parent / 'RELEASE.md').read_text()
         for name in checks.UPLOAD:
             self.assertIn('/v1.7.0/' + name, text)
 
-    def test_sync_readme_stats_uses_database_counts_and_release_version(self):
+    def doc_repo(self):
         root = self.assets.parent / 'repo'
-        root.mkdir()
-        markers = ('<!-- BEGIN GENERATED DICTIONARY COVERAGE -->\nold\n'
-                   '<!-- END GENERATED DICTIONARY COVERAGE -->\n')
-        (root / 'README.md').write_text('before\n' + markers + 'after\n')
-        (root / 'README_EN.md').write_text('before\n' + markers + 'after\n')
-        lite = root / 'lite.apk'
-        full = root / 'full.apk'
-        lite.write_bytes(b'lite')
-        full.write_bytes(b'full apk')
+        (root / 'docs/releases').mkdir(parents=True)
+        for name in ('README.md', 'README_EN.md', 'docs/building.md'):
+            (root / name).write_bytes((checks.ROOT / name).read_bytes())
+        return root
 
-        checks.sync_readme_stats(
-            root, dict(total=4, cyrillic=3, ipa=2, audio=1), '2.0.0', lite, full)
-
-        zh = (root / 'README.md').read_text()
-        en = (root / 'README_EN.md').read_text()
-        self.assertIn('到 v2.0.0，词典收了 **4** 条', zh)
-        self.assertIn('**3** 条有西里尔蒙古文对应', zh)
-        self.assertIn('## Dictionary coverage in v2.0.0', en)
-        self.assertIn('| Cyrillic coverage | 75.00% |', en)
-        self.assertIn('| Entries with IPA transcriptions | 2 (50.00%) |', en)
+    def test_release_docs_use_one_scan_and_keep_handwritten_notes(self):
+        root = self.doc_repo()
+        source = root / 'dictionary.db'
+        source.write_bytes(self.db.read_bytes())
+        with sqlite3.connect(source) as db:
+            db.execute('INSERT INTO entries VALUES (?)', (json.dumps(dict(audio_file='b.mp3')),))
+        pack = root / 'voice.zip'
+        pack.write_bytes(b'x' * 1000000)
+        version = '99.8.7'
+        with patch.object(build, 'ASSETS', root), patch.object(build, 'ROOT', root), \
+                patch.object(build, 'verify_assets', return_value=7), \
+                patch.object(checks, 'coverage', wraps=checks.coverage) as scan:
+            docs = build.prepare_assets(self.assets, pack, ('toli', '90', version))
+            scan.assert_called_once_with(self.db)
+        checks.validate_inventory(self.assets)
+        zh, en = docs[root / 'README.md'], docs[root / 'README_EN.md']
+        for text in (zh, en):
+            self.assertIn('/releases/tag/v99.8.7', text)
+            self.assertIn('docs/releases/v99.8.7.md', text)
+            self.assertIn('26,679', text)
+        self.assertIn('| 西里尔蒙古文 | 1 | 1 |', zh)
+        self.assertIn('7 bundled recordings covering 2 entries', en)
+        self.assertIn('## Dictionary coverage in v99.8.7', en)
+        self.assertIn('| Cyrillic coverage | 50.00% |', en)
+        self.assertIn('| Entries with IPA transcriptions | 1 (50.00%) |', en)
         self.assertIn('| Lite APK size | 0.0 MB |', en)
-        self.assertIn('after\n', zh)
-        self.assertIn('after\n', en)
+        guide = docs[root / 'docs/building.md']
+        self.assertIn('/archive/refs/tags/v99.8.7.zip', guide)
+        self.assertIn('/v99.8.7/dictionary.db', guide)
+        self.assertIn('/v99.8.7/' + checks.VOICE, guide)
+        self.assertIn(checks.digest(self.db), guide)
+        self.assertIn('1.0 MB', guide)
+        notes = root / 'docs/releases/v99.8.7.md'
+        self.assertEqual(docs[notes], (self.assets.parent / 'RELEASE.md').read_text())
+        for path, text in docs.items():
+            path.write_text(text)
+        notes.write_text('handwritten')
+        again = checks.release_docs(root, self.assets, version, 7, checks.coverage(self.db))
+        self.assertNotIn(notes, again)
+        self.assertEqual(again, {p: text for p, text in docs.items() if p != notes})
+
+    def test_local_tag_only_blocks_a_different_database(self):
+        root = self.assets.parent
+        manifest = root / 'data/manifest.json'
+        manifest.parent.mkdir()
+        manifest.write_text(json.dumps(dict(database_sha256='a' * 64)))
+        def git(*args):
+            subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.org',
+                            '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', *args],
+                           cwd=root, check=True)
+        git('init', '-q')
+        git('add', 'data/manifest.json')
+        git('commit', '-qm', 'Fixture')
+        git('tag', 'v1.0.0')
+        checks.check_release_pin(root, '1.0.0')
+        manifest.write_text(json.dumps(dict(database_sha256='b' * 64)))
+        checks.check_release_pin(root, '1.1.0')
+        with self.assertRaisesRegex(ValueError, 'Bump versionName'):
+            checks.check_release_pin(root, '1.0.0')
+
+    def test_malformed_markers_do_not_change_any_document(self):
+        root = self.doc_repo()
+        guide = root / 'docs/building.md'
+        guide.write_text(guide.read_text() + '<!-- END GENERATED BUILD INPUTS -->')
+        before = {p: p.read_bytes() for p in root.rglob('*.md')}
+        counts = checks.coverage(self.db)
+        checks.drafts(self.assets, ('toli', '90', '99.8.7'), 7, counts)
+        with self.assertRaisesRegex(ValueError, 'BUILD INPUTS'):
+            checks.release_docs(root, self.assets, '99.8.7', 7, counts)
+        self.assertEqual(before, {p: p.read_bytes() for p in root.rglob('*.md')})
 
     def test_published_metadata_must_match_including_sums(self):
         release = dict(tag_name='v1', draft=False, prerelease=False, body='a\r\nb',

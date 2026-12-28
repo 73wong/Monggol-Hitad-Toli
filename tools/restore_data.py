@@ -21,8 +21,11 @@ def digest(path):
 
 
 def verify(path, assets, manifest):
-    if not path.is_file() or digest(path) != manifest['database_sha256']:
-        raise ValueError('Missing or incorrect finished database. See docs/building.md.')
+    actual = digest(path) if path.is_file() else 'missing'
+    if actual != manifest['database_sha256']:
+        raise ValueError(f"Expected {manifest['entries']:,} entries with database SHA-256 "
+                         f"{manifest['database_sha256']}, got {actual}. "
+                         "Use the matching source tag and database. See docs/building.md.")
     if digest(assets / 'import-compat.json') != manifest['compatibility_sha256']:
         raise ValueError('Import metadata does not match the dictionary')
     with sqlite3.connect(path.resolve().as_uri() + '?mode=ro&immutable=1', uri=True) as db:

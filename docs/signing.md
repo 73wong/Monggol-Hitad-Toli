@@ -23,7 +23,7 @@ python3 tools/build_signed_release.py
 
 每次准备发布都会在 `release/prepared/` 下生成独立的版本目录。检查未通过时不保留半套附件。脚本不改 Git、标签或远端发布。
 
-1. 发布准备脚本会根据本次数据库自动更新两份 README 的词条统计和版本号，并在 `README-stats.md` 中生成中英文统计。核对生成结果；把 `RELEASE.md` 补上本次改动和升级说明，保存到 `docs/releases/` 下以标签命名的 Markdown 文件，核对构建指南中的下载地址。
+1. 脚本用同一份统计生成 `RELEASE.md`、`README-stats.md`，同步更新两份 README 和构建指南中的版本、下载链接、大小及词库信息。如果本地已有同名 Git 标签且词库校验值不同，脚本会在签名前停止，提醒更新版本号。首次准备新版本时，脚本还会将草稿写入 `docs/releases/v版本号.md`。请补上改动和升级说明。重新打包会保留已有版本说明，请对照新的 `RELEASE.md` 核对附件与统计。
 2. 确认提交与本次构建的源码、清单一致。发布到 GitHub 时使用同一标签和说明正文，只上传 `assets/` 内的五个文件。两个 APK、`toli-voice-v2.zip` 和 `dictionary.db` 都列入 `SHA256SUMS`。
 3. 在同一版本的源码目录核验。将下方路径换成脚本输出的附件目录。第一条检查完全离线，第二条还需本地 Git 标签和 GitHub CLI，读取远端标签、发布状态、说明正文及五个附件的大小和 SHA-256。GitHub 未提供摘要时会报错。
 

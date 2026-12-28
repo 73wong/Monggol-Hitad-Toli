@@ -12,6 +12,7 @@ An offline dictionary for Android. Look up words in traditional Mongolian script
 
 ## Downloads
 
+<!-- BEGIN GENERATED DOWNLOADS -->
 [Download v1.7.0](https://github.com/73wong/mongolian-chinese-dictionary/releases/tag/v1.7.0) · [Release notes](docs/releases/v1.7.0.md)
 
 Full includes all recordings. Lite users who already imported the v2 voice pack can keep using it.
@@ -21,6 +22,7 @@ Full includes all recordings. Lite users who already imported the v2 voice pack 
 | `toli-lite.apk` | **Lite edition** with all entries and fonts, without bundled audio | 18.5 MB |
 | `toli-full.apk` | **Full edition** with 25,903 bundled recordings covering 25,916 entries | 252.6 MB |
 | `toli-voice-v2.zip` | **Standalone voice pack** importable inside the Lite edition | 208.6 MiB (218.7 MB) |
+<!-- END GENERATED DOWNLOADS -->
 
 ---
 
@@ -52,7 +54,7 @@ IPA and audio counts include pronunciations available through cross-references.
 
 ## Editorial work
 
-When I started, 26,679 entries had Cyrillic spellings. By v1.7.0 that number had risen to 51,364. I also checked transcriptions against print sources, corrected errors in digitized text and grouped forms with and without a final *n* where they belong to the same entry. I am still checking spellings and Chinese definitions.
+When I started, 26,679 entries had Cyrillic spellings. I also checked transcriptions against print sources, corrected errors in digitized text and grouped forms with and without a final *n* where they belong to the same entry. I am still checking spellings and Chinese definitions.
 
 ## Sources and acknowledgments
 

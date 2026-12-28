@@ -18,7 +18,21 @@ python3 -B -m unittest discover -s tools
 
 ## 1. 恢复成品词库
 
-新工作区请下载 [v1.7.0 成品词库 dictionary.db](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/dictionary.db)（80.4 MB）。在项目根目录运行以下命令，按当前提交的[清单](../data/manifest.json)恢复并校验词库。已有成品词库时只需运行第二条命令。
+**复现已发布版本**时，请把同一标签的源码和附件放在一起使用。下载的数据库和语音包请保存在源码目录外。
+
+<!-- BEGIN GENERATED BUILD INPUTS -->
+| v1.7.0 | 用途 |
+| --- | --- |
+| [源码 ZIP](https://github.com/73wong/mongolian-chinese-dictionary/archive/refs/tags/v1.7.0.zip) | 解压后进入项目根目录 |
+| [dictionary.db](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/dictionary.db) | 两个版本共用，53,087 条，80.4 MB |
+| [toli-voice-v2.zip](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/toli-voice-v2.zip) | 仅全量版需要，218.7 MB |
+
+v1.7.0 的 `dictionary.db` SHA-256 为 `427aa9cb99c26674b117b85905f87b13e957ccf9d95a6a7aa707c8c471f8cc31`。
+<!-- END GENERATED BUILD INPUTS -->
+
+**构建 `main` 或其他提交**时，先查看该提交的 [data/manifest.json](../data/manifest.json)。只有 `database_sha256` 与上表一致，才能使用上面的数据库。即使应用版本号相同，开发中的词库也可能已经更新。如果不一致，请使用该提交对应的词库实验室导出文件或全量 APK。没有匹配文件时，请解压上面的稳定版源码，在它的根目录构建。
+
+在选定的源码根目录运行以下命令。已安装匹配词库时只需运行第二条。
 
 ```sh
 python3 -B tools/restore_data.py /path/to/dictionary.db
@@ -27,7 +41,7 @@ python3 -B tools/restore_data.py --check
 
 如果有与清单匹配的全量 APK，也可将第一条命令的输入换成该 APK。脚本只提取 `assets/dictionary.db`，核对数据库和导入兼容文件的 SHA-256，检查条数、位置及 SQLite 完整性。遇到已有的不同数据库会停止。轻量 APK 的索引已精简，不能当作全量数据库输入。
 
-轻量版只需恢复一次数据库。全量版还需 [toli-voice-v2.zip](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/toli-voice-v2.zip)。下载文件建议保存在源码目录外。日常构建无需审校底稿、历史覆盖文件或词库实验室环境。
+轻量版只需恢复数据库。全量版还需与 [data/voice-v2.json](../data/voice-v2.json) 匹配的语音包。日常构建无需审校底稿、历史覆盖文件或词库实验室环境。
 
 ## 2. 构建轻量版（`lite`）与全量版（`full`）
 

@@ -87,12 +87,11 @@ def validate_inventory(directory):
         raise ValueError('Invalid SHA256SUMS')
 
 
-def drafts(directory, info, recordings):
+def drafts(directory, info, recordings, counts):
     """Write outside the upload folder. Handwritten prose stays in the repository."""
     _, code, name = info
     tag = 'v' + name
     base = f'https://github.com/{REPO}/releases/download/{tag}'
-    counts = coverage(directory / 'dictionary.db')
     total = counts['total']
     rows = [f'# 蒙汉词典 Toli {tag}', '', f'Android versionCode {code}，共 {total:,} 条词目，{recordings:,} 段录音。', '',
             '| 文件 | 大小 | 用途 |', '| --- | ---: | --- |']
@@ -111,46 +110,103 @@ def drafts(directory, info, recordings):
         (directory.parent / filename).write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
-def sync_readme_stats(root, counts, version, lite_apk, full_apk):
-    begin = '<!-- BEGIN GENERATED DICTIONARY COVERAGE -->'
-    end = '<!-- END GENERATED DICTIONARY COVERAGE -->'
+def generated_block(text, label, content):
+    begin = f'<!-- BEGIN GENERATED {label} -->'
+    end = f'<!-- END GENERATED {label} -->'
+    if text.count(begin) != 1 or text.count(end) != 1 or text.index(begin) > text.index(end):
+        raise ValueError(f'Expected one ordered block for {label}')
+    return text[:text.index(begin)] + begin + '\n' + content + '\n' + text[text.index(end):]
 
-    def updated_block(path, content):
+
+def check_release_pin(root, version):
+    """A local tag pins a database. An unpublished draft may still change."""
+    if not (root / '.git').exists():
+        return
+    ref = 'refs/tags/v' + version
+    found = subprocess.run(['git', 'show-ref', '--verify', '--quiet', ref], cwd=root)
+    if found.returncode == 1:
+        return
+    found.check_returncode()
+    tagged = json.loads(subprocess.check_output(['git', 'show', ref + ':data/manifest.json'], cwd=root))
+    current = json.loads((root / 'data/manifest.json').read_bytes())
+    if tagged['database_sha256'] != current['database_sha256']:
+        raise ValueError(f'Database differs from v{version}. Bump versionName before preparing a new release.')
+
+
+def release_docs(root, directory, version, recordings, counts):
+    """Render every document before changing any working-tree file."""
+    tag = 'v' + version
+    repo = f'https://github.com/{REPO}'
+    download = f'{repo}/releases/download/{tag}'
+    notes = f'docs/releases/{tag}.md'
+    total, cyrillic = counts['total'], counts['cyrillic']
+    ipa, audio = counts['ipa'], counts['audio']
+    full, lite, voice, database = (f'{(directory / name).stat().st_size / 1e6:.1f} MB'
+                                    for name in FILES)
+    mib = (directory / VOICE).stat().st_size / 2**20
+    # validate_inventory already verified the checksums against the exact assets.
+    lines = (directory / 'SHA256SUMS').read_text(encoding='ascii').splitlines()
+    hashes = {name: sha for sha, name in map(str.split, lines)}
+    sha = hashes['dictionary.db']
+
+    zh_download = f"""| [下载 {tag}]({repo}/releases/tag/{tag}) | 大小 | 怎么选 |
+| --- | ---: | --- |
+| `toli-full.apk` | {full} | 想听读音，装这一个就够了 |
+| `toli-lite.apk` | {lite} | 词库一样完整，省去录音 |
+| `{VOICE}` | {voice} | 轻量版以后想听读音，再下载导入。已导入 v2 的可以继续用 |"""
+    en_download = f"""[Download {tag}]({repo}/releases/tag/{tag}) · [Release notes]({notes})
+
+Full includes all recordings. Lite users who already imported the v2 voice pack can keep using it.
+
+| Package | Description | {tag} Size |
+|---|---|---:|
+| `toli-lite.apk` | **Lite edition** with all entries and fonts, without bundled audio | {lite} |
+| `toli-full.apk` | **Full edition** with {recordings:,} bundled recordings covering {audio:,} entries | {full} |
+| `{VOICE}` | **Standalone voice pack** importable inside the Lite edition | {mib:.1f} MiB ({voice}) |"""
+    zh = f"""到 {tag}，词典收了 **{total:,}** 条。音标和录音统计包含通过“参见”能查到读音的词条。
+
+| 项目 | 已有 | 缺少 |
+| --- | ---: | ---: |
+| 西里尔蒙古文 | {cyrillic:,} | {total - cyrillic:,} |
+| 国际音标 | {ipa:,} | {total - ipa:,} |
+| 真人录音 | {audio:,} | {total - audio:,} |"""
+    en = f"""## Dictionary coverage in {tag}
+
+IPA and audio counts include pronunciations available through cross-references.
+
+| Measure | {tag} |
+|---|---:|
+| Total dictionary entries (deduplicated) | {total:,} |
+| Entries with Cyrillic spellings | {cyrillic:,} |
+| Cyrillic coverage | {cyrillic / total:.2%} |
+| Entries with IPA transcriptions | {ipa:,} ({ipa / total:.2%}) |
+| Entries with voice recordings | {audio:,} |
+| Lite APK size | {lite} |
+| Full APK size | {full} |"""
+    inputs = f"""| {tag} | 用途 |
+| --- | --- |
+| [源码 ZIP]({repo}/archive/refs/tags/{tag}.zip) | 解压后进入项目根目录 |
+| [dictionary.db]({download}/dictionary.db) | 两个版本共用，{total:,} 条，{database} |
+| [{VOICE}]({download}/{VOICE}) | 仅全量版需要，{voice} |
+
+{tag} 的 `dictionary.db` SHA-256 为 `{sha}`。"""
+
+    result = {}
+    if not (root / notes).exists():
+        result[root / notes] = (directory.parent / 'RELEASE.md').read_text(encoding='utf-8')
+    for filename, downloads, stats in [('README.md', zh_download, zh), ('README_EN.md', en_download, en)]:
+        path = root / filename
         text = path.read_text(encoding='utf-8')
-        if text.count(begin) != 1 or text.count(end) != 1:
-            raise ValueError(f'Expected one generated coverage block in {path}')
-        start = text.index(begin)
-        finish = text.index(end)
-        if finish < start:
-            raise ValueError(f'Invalid generated coverage block in {path}')
-        return text[:start] + begin + '\n' + content + '\n' + text[finish:]
-
-    total = counts['total']
-    cyrillic = counts['cyrillic']
-    ipa = counts['ipa']
-    audio = counts['audio']
-    zh = (f'到 v{version}，词典收了 **{total:,}** 条，其中 **{cyrillic:,}** 条有西里尔蒙古文对应，'
-          f'**{ipa:,}** 条能查到国际音标，**{audio:,}** 条能听到真人读音。'
-          '后两项算上了通过“参见”能找到读音的词条。')
-    en = '\n'.join([
-        f'## Dictionary coverage in v{version}',
-        '',
-        'IPA and audio counts include pronunciations available through cross-references.',
-        '',
-        '| Measure | Value |',
-        '|---|---:|',
-        f'| Total dictionary entries (deduplicated) | {total:,} |',
-        f'| Entries with Cyrillic spellings | {cyrillic:,} |',
-        f'| Cyrillic coverage | {cyrillic / total:.2%} |',
-        f'| Entries with IPA transcriptions | {ipa:,} ({ipa / total:.2%}) |',
-        f'| Entries with voice recordings | {audio:,} |',
-        f'| Lite APK size | {lite_apk.stat().st_size / 1e6:.1f} MB |',
-        f'| Full APK size | {full_apk.stat().st_size / 1e6:.1f} MB |',
-    ])
-    readmes = [(root / 'README.md', zh), (root / 'README_EN.md', en)]
-    updated = [(path, updated_block(path, content)) for path, content in readmes]
-    for path, text in updated:
-        path.write_text(text, encoding='utf-8')
+        if filename == 'README.md':
+            text, n = re.subn(r'(?<=\[版本说明\]\()docs/releases/v\d+\.\d+\.\d+\.md(?=\))', notes, text)
+            if n != 1:
+                raise ValueError('Expected one release notes link in README.md')
+        text = generated_block(text, 'DOWNLOADS', downloads)
+        result[path] = generated_block(text, 'DICTIONARY COVERAGE', stats)
+    guide = root / 'docs/building.md'
+    text = guide.read_text(encoding='utf-8')
+    result[guide] = generated_block(text, 'BUILD INPUTS', inputs)
+    return result
 
 
 def check_remote(directory, tag, release, body):
