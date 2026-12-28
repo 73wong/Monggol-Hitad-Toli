@@ -1,5 +1,6 @@
 """Verify a finished offline dictionary or install it from a pinned full APK / lab export."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -28,7 +29,7 @@ def verify(path, assets, manifest):
                          "Use the matching source tag and database. See docs/building.md.")
     if digest(assets / 'import-compat.json') != manifest['compatibility_sha256']:
         raise ValueError('Import metadata does not match the dictionary')
-    with sqlite3.connect(path.resolve().as_uri() + '?mode=ro&immutable=1', uri=True) as db:
+    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
         count, low, high = db.execute('SELECT count(*),min(pos),max(pos) FROM entries').fetchone()
         if (count, low, high) != (manifest['entries'], 0, manifest['entries'] - 1):
             raise ValueError('Invalid entry positions')

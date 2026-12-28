@@ -1,4 +1,5 @@
 """Stage a full offline asset tree from the pinned v2 pack, never from raw MP3s."""
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -31,7 +32,7 @@ def verify_pack(stream, pin, database):
         ids = {Path(name).stem + ".mp3" for name in names}
         if len(ids) != len(names):
             raise ValueError("Duplicate voice IDs")
-    with sqlite3.connect(database.resolve().as_uri() + "?mode=ro&immutable=1", uri=True) as db:
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
         for (row,) in db.execute("SELECT payload FROM entries"):
             entry = json.loads(row)
             name = entry.get("audio_file") or entry.get("resolved_audio_file")

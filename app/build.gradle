@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' }
 
 def lite = providers.gradleProperty('lite').isPresent()
+def pythonCmd = System.getProperty('os.name').toLowerCase().contains('win') ? 'python' : 'python3'
 def voice = new groovy.json.JsonSlurper().parse(rootProject.file('data/voice-v1.json'))
 def voice2 = new groovy.json.JsonSlurper().parse(rootProject.file('data/voice-v2.json'))
 if (lite) layout.buildDirectory.set(file('build/lite'))
@@ -34,14 +35,14 @@ android {
 // Both editions consume a verified, ready-to-use SQLite database.
 tasks.register('verifyOfflineData', Exec) {
     workingDir rootProject.projectDir
-    commandLine 'python3', '-B', 'tools/restore_data.py', '--check'
+    commandLine pythonCmd, '-B', 'tools/restore_data.py', '--check'
 }
 
 if (lite) {
     tasks.register('stageLiteAssets', Exec) {
         dependsOn 'verifyOfflineData'
         workingDir rootProject.projectDir
-        commandLine 'python3', 'tools/build_lite_assets.py'
+        commandLine pythonCmd, 'tools/build_lite_assets.py'
         inputs.file(rootProject.file('tools/build_lite_assets.py'))
         inputs.files(fileTree('src/main/assets') { exclude 'audio/**', 'dictionary.json' })
         outputs.dir(file('build/lite-assets'))
@@ -51,7 +52,7 @@ if (lite) {
     tasks.register('stageFullAssets', Exec) {
         dependsOn 'verifyOfflineData'
         workingDir rootProject.projectDir
-        commandLine 'python3', 'tools/build_full_assets.py'
+        commandLine pythonCmd, 'tools/build_full_assets.py'
         def pack = System.getenv('TOLI_VOICE_V2') ?: 'app/build/outputs/voice/toli-voice-v2.zip'
         inputs.files(rootProject.file('tools/build_full_assets.py'), rootProject.file('tools/build_lite_assets.py'),
                 rootProject.file('data/voice-v2.json'))

@@ -95,7 +95,7 @@ def check_sources(root, paths, staged=False):
             link = (match[1] or match[2]).strip().split('#', 1)[0]
             if not link or re.match(r'(?:https?://|mailto:)', link, re.I):
                 continue
-            target = os.path.normpath(Path(rel).parent / unquote(link))
+            target = os.path.normpath(Path(rel).parent / unquote(link)).replace('\\', '/')
             if target not in targets:
                 errors.append(f'Broken link in {rel}: {link}')
     return errors

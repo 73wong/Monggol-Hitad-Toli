@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -20,7 +21,7 @@ class ReleaseTest(unittest.TestCase):
         for name in checks.FILES:
             (self.assets / name).touch()
         self.db = self.assets / 'dictionary.db'
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute('CREATE TABLE entries(payload TEXT)')
             db.execute('CREATE TABLE search_values(n TEXT)')
             db.execute('INSERT INTO entries VALUES (?)', (json.dumps(dict(
@@ -42,7 +43,7 @@ class ReleaseTest(unittest.TestCase):
         other = self.assets.parent / 'lite.db'
         other.write_bytes(self.db.read_bytes())
         checks.check_lite(self.db, other)
-        with sqlite3.connect(other) as db:
+        with closing(sqlite3.connect(other)) as db, db:
             db.execute("INSERT INTO search_values VALUES ('unexpected')")
         with self.assertRaisesRegex(ValueError, 'search_values'):
             checks.check_lite(self.db, other)
@@ -76,7 +77,7 @@ class ReleaseTest(unittest.TestCase):
         root = self.doc_repo()
         source = root / 'dictionary.db'
         source.write_bytes(self.db.read_bytes())
-        with sqlite3.connect(source) as db:
+        with closing(sqlite3.connect(source)) as db, db:
             db.execute('INSERT INTO entries VALUES (?)', (json.dumps(dict(audio_file='b.mp3')),))
         pack = root / 'voice.zip'
         pack.write_bytes(b'x' * 1000000)

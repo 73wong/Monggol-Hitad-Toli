@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import io
 import json
@@ -18,7 +19,7 @@ class FullAssetsTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.db = Path(folder.name) / "dictionary.db"
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("CREATE TABLE entries (payload TEXT)")
             for stem in ("a", "b"):
                 db.execute("INSERT INTO entries VALUES (?)", (

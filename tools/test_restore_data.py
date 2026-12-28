@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import shutil
@@ -18,7 +19,7 @@ class FinishedDictionaryTests(unittest.TestCase):
         self.assets.mkdir()
         shutil.copyfile(ASSETS/'import-compat.json', self.assets/'import-compat.json')
         self.source = self.root / 'dictionary.db'
-        with sqlite3.connect(self.source) as db:
+        with closing(sqlite3.connect(self.source)) as db, db:
             db.execute('CREATE TABLE entries(pos INTEGER PRIMARY KEY)')
             db.execute('INSERT INTO entries VALUES (0)')
             db.execute('CREATE TABLE search_values(pos, field, n, c, f, fc)')
