@@ -190,17 +190,9 @@ final class HomeScreen extends DictionaryScreen {
 
         HomeWordmark wordmark = new HomeWordmark(host);
         LinearLayout.LayoutParams wmLp = new LinearLayout.LayoutParams(-1, dp(92));
-        wmLp.topMargin = dp(Math.max(8, Math.min(24, host.getResources().getConfiguration().screenHeightDp / 34)));
+        wmLp.topMargin = dp(Math.max(10, Math.min(24, host.getResources().getConfiguration().screenHeightDp / 34)));
+        wmLp.bottomMargin = dp(14);
         landing.addView(wordmark, wmLp);
-
-        TextView title = new TextView(host);
-        title.setText(R.string.dictionary_title);
-        title.setTextSize(26);
-        title.setTextColor(UiTheme.colors(host).INK);
-        title.setGravity(Gravity.CENTER);
-        title.setTypeface(UiTheme.serif(host));
-        title.setPadding(0, dp(6), 0, dp(20));
-        landing.addView(title);
 
         // Architectural Flat Search Field
         final LinearLayout searchBar = new LinearLayout(host);
@@ -562,13 +554,29 @@ final class HomeScreen extends DictionaryScreen {
     private static final class RowItem {
         final String translit, mongolian, definition;
         final CharSequence meta;
+        final int trMatchStart, trMatchEnd;
+        final int monMatchStart, monMatchEnd;
+        final int cyrMatchStart, cyrMatchEnd;
         final int defMatchStart, defMatchEnd;
         final boolean starred, hasAudio;
-        RowItem(String translit, String mongolian, CharSequence meta, String definition, int defMatchStart, int defMatchEnd, boolean starred, boolean hasAudio) {
+        RowItem(
+                String translit, String mongolian, CharSequence meta, String definition,
+                int trMatchStart, int trMatchEnd,
+                int monMatchStart, int monMatchEnd,
+                int cyrMatchStart, int cyrMatchEnd,
+                int defMatchStart, int defMatchEnd,
+                boolean starred, boolean hasAudio
+        ) {
             this.translit = translit;
             this.mongolian = mongolian;
             this.meta = meta;
             this.definition = definition;
+            this.trMatchStart = trMatchStart;
+            this.trMatchEnd = trMatchEnd;
+            this.monMatchStart = monMatchStart;
+            this.monMatchEnd = monMatchEnd;
+            this.cyrMatchStart = cyrMatchStart;
+            this.cyrMatchEnd = cyrMatchEnd;
             this.defMatchStart = defMatchStart;
             this.defMatchEnd = defMatchEnd;
             this.starred = starred;
@@ -594,8 +602,20 @@ final class HomeScreen extends DictionaryScreen {
         String mon = listMongolianHead(e);
         String cyr = field(e, "pronunciation_extra").replace("\n", ", ").trim();
         String ipaRaw = ReferenceDefinitions.ipa(e);
+        boolean hasQuery = !activeQuery.trim().isEmpty();
+        int[] trHit = hasQuery ? SearchRules.findTransliterationMatch(trText, activeQuery, activeScope, foldCase, ambiguous) : null;
+        int[] monHit = hasQuery ? SearchRules.findMongolianHeadMatch(e, mon, activeQuery, activeScope) : null;
+        int[] cyrHit = hasQuery ? SearchRules.findCyrillicMatch(cyr, activeQuery, activeScope) : null;
         android.text.SpannableStringBuilder meta = new android.text.SpannableStringBuilder();
-        if (!cyr.isEmpty()) meta.append(cyr);
+        if (!cyr.isEmpty()) {
+            meta.append(cyr);
+            if (cyrHit != null) {
+                meta.setSpan(new android.text.style.ForegroundColorSpan(UiTheme.colors(host).INK),
+                        cyrHit[0], cyrHit[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                meta.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),
+                        cyrHit[0], cyrHit[1], android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
         if (!ipaRaw.isEmpty()) {
             if (meta.length() > 0) meta.append("  ·  ");
             int start = meta.length();
@@ -603,7 +623,7 @@ final class HomeScreen extends DictionaryScreen {
             meta.setSpan(UiTheme.serifSpan(host), start, meta.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         String rawDef = formatListDefinition(field(e, "definition").replace("\n", " ").trim());
-        int[] hit = activeQuery.trim().isEmpty()
+        int[] hit = !hasQuery
             ? null
             : SearchRules.definitionFocus(e, rawDef, activeQuery, activeScope, foldCase, ambiguous);
         String def = rawDef;
@@ -621,7 +641,14 @@ final class HomeScreen extends DictionaryScreen {
             }
         }
         boolean hasAudio = host.store.hasAudio(e);
-        return new RowItem(trText, mon, meta, def, matchStart, matchEnd, stars.contains(key(e)), hasAudio);
+        return new RowItem(
+                trText, mon, meta, def,
+                trHit != null ? trHit[0] : -1, trHit != null ? trHit[1] : -1,
+                monHit != null ? monHit[0] : -1, monHit != null ? monHit[1] : -1,
+                cyrHit != null ? cyrHit[0] : -1, cyrHit != null ? cyrHit[1] : -1,
+                matchStart, matchEnd,
+                stars.contains(key(e)), hasAudio
+        );
     }
 
     static String formatListDefinition(String raw) {
@@ -729,8 +756,7 @@ final class HomeScreen extends DictionaryScreen {
     }
 
     private static final class RowHolder {
-        TextView headword, monHead, meta;
-        HighlightTextView definition;
+        HighlightTextView headword, monHead, meta, definition;
         ImageView star, audioBtn;
     }
 
@@ -753,7 +779,8 @@ final class HomeScreen extends DictionaryScreen {
                     LinearLayout card = new LinearLayout(host);
                     card.setOrientation(LinearLayout.VERTICAL);
                     int inset = dp(compact ? 8 : 13);
-                    card.setPadding(dp(16), inset, dp(12), inset);
+                    int hlPad = dp(3);
+                    card.setPadding(dp(16) - hlPad, inset, dp(12) - hlPad, inset);
                     card.setBackground(UiTheme.rippleCard(host, UiTheme.colors(host).SURFACE, UiTheme.colors(host).BORDER, UiTheme.RADIUS_CARD, false));
 
                     LinearLayout topRow = new LinearLayout(host);
@@ -762,13 +789,14 @@ final class HomeScreen extends DictionaryScreen {
                     card.addView(topRow, new LinearLayout.LayoutParams(-1, -2));
 
                     h = new RowHolder();
-                    h.headword = new TextView(host);
+                    h.headword = new HighlightTextView(host);
                     h.headword.setTextSize(16);
                     h.headword.setTypeface(UiTheme.serif(host));
                     h.headword.setLineSpacing(0, 1.2f);
                     h.headword.setTextColor(UiTheme.colors(host).INK);
                     h.headword.setMaxLines(2);
                     h.headword.setEllipsize(TextUtils.TruncateAt.END);
+                    h.headword.setPadding(hlPad, 0, hlPad, 0);
                     topRow.addView(h.headword, new LinearLayout.LayoutParams(0, -2, 1));
 
                     h.star = new ImageView(host);
@@ -791,23 +819,23 @@ final class HomeScreen extends DictionaryScreen {
                     aLp.leftMargin = dp(4);
                     topRow.addView(h.audioBtn, aLp);
 
-                    h.monHead = new TextView(host);
+                    h.monHead = new HighlightTextView(host);
                     h.monHead.setTextSize(19.5f);
                     h.monHead.setTypeface(DictionaryFont.get(host));
                     h.monHead.setLineSpacing(0, 1.18f);
                     h.monHead.setTextColor(UiTheme.colors(host).INK);
                     h.monHead.setMaxLines(3);
                     h.monHead.setEllipsize(TextUtils.TruncateAt.END);
-                    h.monHead.setPadding(0, dp(3), 0, dp(1));
+                    h.monHead.setPadding(hlPad, dp(3), hlPad, dp(1));
                     card.addView(h.monHead, new LinearLayout.LayoutParams(-1, -2));
 
-                    h.meta = new TextView(host);
+                    h.meta = new HighlightTextView(host);
                     h.meta.setTextSize(15);
                     h.meta.setTypeface(Typeface.DEFAULT);
                     h.meta.setTextColor(UiTheme.colors(host).INK_MUTED);
                     h.meta.setMaxLines(2);
                     h.meta.setEllipsize(TextUtils.TruncateAt.END);
-                    h.meta.setPadding(0, dp(3), 0, 0);
+                    h.meta.setPadding(hlPad, dp(3), hlPad, 0);
                     card.addView(h.meta);
 
                     h.definition = new HighlightTextView(host);
@@ -816,7 +844,7 @@ final class HomeScreen extends DictionaryScreen {
                     h.definition.setLineSpacing(0, compact ? 1.2f : 1.34f);
                     h.definition.setMaxLines(2);
                     h.definition.setEllipsize(TextUtils.TruncateAt.END);
-                    h.definition.setPadding(0, dp(5), 0, 0);
+                    h.definition.setPadding(hlPad, dp(5), hlPad, 0);
                     card.addView(h.definition, new LinearLayout.LayoutParams(-1, -2));
 
                     card.setTag(h);
@@ -828,21 +856,45 @@ final class HomeScreen extends DictionaryScreen {
                 final JSONObject entry = visible.get(pos);
                 RowItem item = items.get(pos);
 
+                int hlColor = UiTheme.colors(host).MATCH_HIGHLIGHT;
+                int inkColor = UiTheme.colors(host).INK;
                 int iconsW = (item.starred ? dp(26) : 0) + (item.hasAudio ? dp(40) : 0);
                 int availTopW = Math.max(dp(100), cardInnerW - iconsW);
                 if (item.mongolian.isEmpty()) {
-                    h.headword.setText(item.translit);
+                    h.headword.setHighlight(item.trMatchStart, item.trMatchEnd, hlColor);
+                    h.headword.setText(DictionaryFont.applyHighlightedRange(
+                        host, item.translit, 1f, item.trMatchStart, item.trMatchEnd, inkColor, 0
+                    ));
+                    h.monHead.setHighlight(-1, -1, 0);
                     h.monHead.setVisibility(View.GONE);
                 } else {
-                    CharSequence styledInline = DictionaryFont.apply(host, item.translit + "   " + item.mongolian, 1.22f);
+                    String inlineRaw = item.translit + "   " + item.mongolian;
+                    CharSequence styledInline = DictionaryFont.apply(host, inlineRaw, 1.22f);
                     float inlineW = android.text.Layout.getDesiredWidth(styledInline, h.headword.getPaint());
                     if (inlineW <= availTopW) {
-                        h.headword.setText(styledInline);
+                        int hlStart = item.trMatchStart;
+                        int hlEnd = item.trMatchEnd;
+                        if (hlStart < 0 && item.monMatchStart >= 0) {
+                            int offset = item.translit.length() + 3;
+                            hlStart = item.monMatchStart + offset;
+                            hlEnd = item.monMatchEnd + offset;
+                        }
+                        h.headword.setHighlight(hlStart, hlEnd, hlColor);
+                        h.headword.setText(hlStart >= 0
+                            ? DictionaryFont.applyHighlightedRange(host, inlineRaw, 1.22f, hlStart, hlEnd, inkColor, 0)
+                            : styledInline);
+                        h.monHead.setHighlight(-1, -1, 0);
                         h.monHead.setVisibility(View.GONE);
                     } else {
                         // Place long Mongolian headwords on their own full-width line to prevent mid-phrase wrapping or ellipsis truncation.
-                        h.headword.setText(item.translit);
-                        h.monHead.setText(DictionaryFont.apply(host, item.mongolian, 1f));
+                        h.headword.setHighlight(item.trMatchStart, item.trMatchEnd, hlColor);
+                        h.headword.setText(DictionaryFont.applyHighlightedRange(
+                            host, item.translit, 1f, item.trMatchStart, item.trMatchEnd, inkColor, 0
+                        ));
+                        h.monHead.setHighlight(item.monMatchStart, item.monMatchEnd, hlColor);
+                        h.monHead.setText(DictionaryFont.applyHighlightedRange(
+                            host, item.mongolian, 1f, item.monMatchStart, item.monMatchEnd, inkColor, 0
+                        ));
                         h.monHead.setVisibility(View.VISIBLE);
                     }
                 }
@@ -863,8 +915,10 @@ final class HomeScreen extends DictionaryScreen {
                 }
 
                 if (item.meta.length() == 0) {
+                    h.meta.setHighlight(-1, -1, 0);
                     h.meta.setVisibility(View.GONE);
                 } else {
+                    h.meta.setHighlight(item.cyrMatchStart, item.cyrMatchEnd, hlColor);
                     h.meta.setText(item.meta);
                     h.meta.setVisibility(View.VISIBLE);
                 }

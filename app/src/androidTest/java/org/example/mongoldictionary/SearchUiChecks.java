@@ -93,10 +93,11 @@ final class SearchUiChecks {
         try{
             prefs.edit().putString("language","zh").putString(TransliterationDisplay.PREF_KEY,TransliterationDisplay.STYLE_ALTAIC).putInt("scope",4).putInt("match",1).commit();
             host[0]=(MainActivity)i.startActivitySync(new Intent(i.getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));MainActivity a=host[0];
-            ui(i,()->{View root=(View)field(a,"root");check(text(root,"Monggol Hitad Toli")!=null,"Home must render before dictionary loading");check(text(root,"蒙汉词典")==null,"Old loading title still visible");((EditText)field(a.results,"search")).setText("kereg");});
+            ui(i,()->{View root=(View)field(a,"root");check(desc(root,"ᠮᠣᠩᠭᠣᠯ ᠬᠢᠲᠠᠳ ᠲᠣᠯᠢ")!=null,"Home wordmark must render before dictionary loading");check(text(root,"Monggol Hitad Toli")==null,"Latin masthead title should be removed");check(text(root,"蒙汉词典")==null,"Old loading title still visible");((EditText)field(a.results,"search")).setText("kereg");});
             NavigationChecks.await(i,()->(Boolean)field(a,"loaded"));
             ui(i,()->{
-                check(text(a.root,"Monggol Hitad Toli")!=null,"Title missing");
+                check(desc(a.root,"ᠮᠣᠩᠭᠣᠯ ᠬᠢᠲᠠᠳ ᠲᠣᠯᠢ")!=null,"Wordmark missing");
+                check(text(a.root,"Monggol Hitad Toli")==null,"Redundant Latin heading");
                 check(text(a.root,"蒙汉词典")==null,"Redundant heading");
                 check(text(a.root,"输入指南")==null && text(a.root,"输入与转写指南")==null,"Duplicate guide");
                 check((Integer)field(a.results,"scope")==0 && (Integer)field(a.results,"matchMode")==3,"Legacy Chinese scope not normalized");
@@ -118,6 +119,7 @@ final class SearchUiChecks {
             });
             ui(i,()->((EditText)field(a.results,"search")).setText("ХЯТАД"));
             NavigationChecks.await(i,()->!((List<?>)field(a.results,"visible")).isEmpty());
+            ui(i,()->screenshot(a,a.getWindow().getDecorView(),"search-cyrillic-zh.png"));
             checkPaging(i, a);
             ui(i,()->((EditText)field(a.results,"search")).setText(""));
             // Clearing the query can reveal a previously unmeasured history action.
@@ -265,7 +267,7 @@ final class SearchUiChecks {
                 UiTheme.Palette colors=UiTheme.colors(a);
                 boolean night=(a.getResources().getConfiguration().uiMode & 48)==32;
                 check(colors.BG==(night?Color.BLACK:0xfff6f6f6),"Unexpected canvas color");
-                check(text(a.root,"Monggol Hitad Toli").getCurrentTextColor()==colors.INK,"Title contrast");
+                check(desc(a.root,"ᠮᠣᠩᠭᠣᠯ ᠬᠢᠲᠠᠳ ᠲᠣᠯᠢ")!=null && text(a.root,"Monggol Hitad Toli")==null,"Home masthead should keep wordmark only");
                 check(((ListView)field(a.results,"list")).getOnItemLongClickListener()==null,"Unexpected search result long-click listener");
                 org.json.JSONObject entry=a.entries.get(0);
                 Dialog credits=a.settings.sources();

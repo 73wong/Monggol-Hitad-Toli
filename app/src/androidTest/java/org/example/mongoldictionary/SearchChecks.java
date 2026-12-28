@@ -106,5 +106,21 @@ public final class SearchChecks {
   check(SearchRules.matches(new JSONObject().put("mongolian","᠊ᠳᠤᠭᠠᠷ / ᠊ᠳᠦᠭᠡᠷ"),"᠊ᠳᠤᠭᠠᠷ",1,1,false,false));
   check(SearchRules.matches(new JSONObject().put("pronunciation_extra","хэрэгцээ(н)"),"хэрэгцээн",3,1,false,false));
   check(SearchRules.matches(new JSONObject().put("pronunciation_extra","морь(морин)"),"морин",3,1,false,false));
+
+  // Headword and Cyrillic highlight spans for search result cards.
+  int[] trAltaic=SearchRules.findTransliterationMatch("xereg","kereg",0,false,true);
+  check(trAltaic!=null&&trAltaic[0]==0&&trAltaic[1]==5);
+  int[] trFuzzy=SearchRules.findTransliterationMatch("mongɣol","mongGol",2,false,true);
+  check(trFuzzy!=null&&trFuzzy[0]==0&&trFuzzy[1]==7);
+  int[] trOptN=SearchRules.findTransliterationMatch("mori(n)","morin",0,false,true);
+  check(trOptN!=null&&trOptN[0]==0&&trOptN[1]==7);
+  int[] trMvs=SearchRules.findTransliterationMatch("čen_e","cene",2,false,false);
+  check(trMvs!=null&&trMvs[0]==0&&trMvs[1]==5);
+  int[] cyrHit=SearchRules.findCyrillicMatch("хэрэг, өөр","ХЭРЭГ",0);
+  check(cyrHit!=null&&cyrHit[0]==0&&cyrHit[1]==5);
+  int[] cyrOpt=SearchRules.findCyrillicMatch("хэрэгцээ(н)","хэрэгцээн",3);
+  check(cyrOpt!=null&&cyrOpt[0]==0&&cyrOpt[1]==11);
+  int[] monHeadHit=SearchRules.findMongolianHeadMatch(new JSONObject().put("mongolian","ᠮᠣᠷᠢ(᠊ᠨ)").put("with_n","ᠮᠣᠷᠢᠨ"),"ᠮᠣᠷᠢ(᠊ᠨ)","ᠮᠣᠷᠢᠨ",1);
+  check(monHeadHit!=null&&monHeadHit[0]==0&&monHeadHit[1]=="ᠮᠣᠷᠢ(᠊ᠨ)".length());
  }
 }

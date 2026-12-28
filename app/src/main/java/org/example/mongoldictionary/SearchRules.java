@@ -439,4 +439,129 @@ public final class SearchRules {
         }
         return -1;
     }
+
+    private static boolean hasCyrillicLetter(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if ((c >= '\u0400' && c <= '\u04ff') || (c >= '\u0500' && c <= '\u052f')) return true;
+        }
+        return false;
+    }
+
+    /** Finds the [start, end) character span inside displayed transliteration text (Altaic or ASCII). */
+    static int[] findTransliterationMatch(String displayTr, String rawQuery, int scope, boolean ignoreCase, boolean fuzzy) {
+        if (displayTr == null || displayTr.isEmpty() || rawQuery == null) return null;
+        if (scope != 0 && scope != 2) return null;
+        String tq = prepare(TransliterationDisplay.toSearchAscii(rawQuery), ignoreCase);
+        if (tq.isEmpty() || !hasAsciiLetter(tq)) return null;
+        boolean keepUnderscore = tq.indexOf('_') >= 0;
+        int[] direct = matchDisplayTranslit(displayTr, tq, ignoreCase, fuzzy, keepUnderscore, false);
+        if (direct != null) return direct;
+        if (displayTr.contains("(n)")) {
+            return matchDisplayTranslit(displayTr, tq, ignoreCase, fuzzy, keepUnderscore, true);
+        }
+        return null;
+    }
+
+    private static int[] matchDisplayTranslit(String displayTr, String tq, boolean ignoreCase, boolean fuzzy, boolean keepUnderscore, boolean stripOptionalNParens) {
+        int n = displayTr.length();
+        StringBuilder norm = new StringBuilder(n + 8);
+        int[] origStart = new int[n * 2 + 8];
+        int[] origEnd = new int[n * 2 + 8];
+        int len = 0;
+        for (int i = 0; i < n; i++) {
+            char c = displayTr.charAt(i);
+            if (c == '\'' || c == '`' || c == '*') continue;
+            if (!keepUnderscore && c == '_') continue;
+            if (stripOptionalNParens && c == '(' && i + 2 < n && displayTr.charAt(i + 1) == 'n' && displayTr.charAt(i + 2) == ')') {
+                norm.append('n');
+                origStart[len] = i;
+                origEnd[len] = i + 3;
+                len++;
+                i += 2;
+                continue;
+            }
+            String mapped;
+            if ((c >= '\u2010' && c <= '\u2015') || c == '\u2212' || c == '\uFF0D') {
+                mapped = "-";
+            } else if (c == 'D') {
+                mapped = "d";
+            } else if (c == 'T') {
+                mapped = "t";
+            } else if (c == 'K') {
+                mapped = "k";
+            } else if (c == 'C') {
+                mapped = "c";
+            } else if (c < 128 && c != 'x' && c != 'X') {
+                mapped = String.valueOf(c);
+            } else {
+                mapped = TransliterationDisplay.toSearchAscii(String.valueOf(c));
+            }
+            if (ignoreCase) mapped = mapped.toLowerCase(Locale.ROOT);
+            for (int m = 0; m < mapped.length(); m++) {
+                norm.append(mapped.charAt(m));
+                origStart[len] = i;
+                origEnd[len] = i + 1;
+                len++;
+            }
+        }
+        int hit = findTranslitIndex(norm.toString(), tq, fuzzy);
+        if (hit < 0) return null;
+        return new int[]{origStart[hit], origEnd[Math.min(len - 1, hit + tq.length() - 1)]};
+    }
+
+    /** Finds the [start, end) character span inside displayed Cyrillic text (case-insensitive). */
+    static int[] findCyrillicMatch(String displayCyr, String rawQuery, int scope) {
+        if (displayCyr == null || displayCyr.isEmpty() || rawQuery == null) return null;
+        if (scope != 0 && scope != 3) return null;
+        if (!hasCyrillicLetter(rawQuery)) return null;
+        String q = prepare(rawQuery, true);
+        if (q.isEmpty()) return null;
+        int[] direct = matchDisplayCyrillic(displayCyr, q, false);
+        if (direct != null) return direct;
+        if (displayCyr.indexOf('(') >= 0) {
+            return matchDisplayCyrillic(displayCyr, q, true);
+        }
+        return null;
+    }
+
+    private static int[] matchDisplayCyrillic(String displayCyr, String q, boolean stripParens) {
+        int n = displayCyr.length();
+        StringBuilder norm = new StringBuilder(n);
+        int[] origStart = new int[n];
+        int[] origEnd = new int[n];
+        int len = 0;
+        for (int i = 0; i < n; i++) {
+            char c = displayCyr.charAt(i);
+            if (stripParens && (c == '(' || c == ')')) continue;
+            char folded = (c >= '\u2010' && c <= '\u2015') || c == '\u2212' || c == '\uFF0D' ? '-' : Character.toLowerCase(c);
+            norm.append(folded);
+            origStart[len] = i;
+            origEnd[len] = i + 1;
+            len++;
+        }
+        int idx = norm.toString().indexOf(q);
+        if (idx < 0) return null;
+        int start = origStart[idx];
+        int end = origEnd[Math.min(len - 1, idx + q.length() - 1)];
+        if (stripParens && end < n && displayCyr.charAt(end) == ')') end++;
+        return new int[]{start, end};
+    }
+
+    /** Finds the [start, end) character span inside displayed Traditional Mongolian headword text. */
+    static int[] findMongolianHeadMatch(JSONObject entry, String displayMon, String rawQuery, int scope) {
+        if (displayMon == null || displayMon.isEmpty() || rawQuery == null) return null;
+        if (scope != 0 && scope != 1) return null;
+        if (!hasMongolScript(rawQuery)) return null;
+        int[] direct = findDirectDefinitionMatch(displayMon, rawQuery, false);
+        if (direct != null) return direct;
+        OptionalNForms forms = entry == null ? null : OptionalNForms.get(entry);
+        if (forms != null) {
+            String q = prepare(rawQuery, false);
+            if (!q.isEmpty() && prepare(forms.nasal, false).contains(q)) {
+                return new int[]{0, displayMon.length()};
+            }
+        }
+        return null;
+    }
 }
