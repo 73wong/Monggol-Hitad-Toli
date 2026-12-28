@@ -98,6 +98,28 @@ public final class DictionaryStore {
             JSONObject changed = replacements.get(pos);
             return changed == null ? base.get(pos) : changed;
         }
+
+        /** Indexed O(1) duplicate headword lookup on IndexedDictionary instead of O(53k) full scan per row. */
+        boolean hasHeadword(String mongolian, String transliteration) {
+            for (JSONObject r : additions) {
+                if (mongolian.equals(r.optString("mongolian")) && transliteration.equals(r.optString("transliteration"))) return true;
+            }
+            for (JSONObject r : replacements.values()) {
+                if (mongolian.equals(r.optString("mongolian")) && transliteration.equals(r.optString("transliteration"))) return true;
+            }
+            if (base instanceof IndexedDictionary) {
+                return ((IndexedDictionary) base).hasHeadword(mongolian, transliteration, replacements);
+            }
+            if (base instanceof PreviewRows) {
+                return ((PreviewRows) base).hasHeadword(mongolian, transliteration);
+            }
+            for (int i = 0; i < base.size(); i++) {
+                if (replacements.containsKey(i)) continue;
+                JSONObject existing = base.get(i);
+                if (mongolian.equals(existing.optString("mongolian")) && transliteration.equals(existing.optString("transliteration"))) return true;
+            }
+            return false;
+        }
     }
 
     public static class Plan {
@@ -151,7 +173,7 @@ public final class DictionaryStore {
             boolean changed = old == null || !same(old,row);
             if(old==null) {
                 plan.added++;
-                for(JSONObject existing:merged)if(existing.optString("mongolian").equals(row.optString("mongolian"))&&existing.optString("transliteration").equals(row.optString("transliteration"))){plan.possibleDuplicates++;break;}
+                if(merged.hasHeadword(row.optString("mongolian"),row.optString("transliteration")))plan.possibleDuplicates++;
             } else if(!changed)plan.unchanged++;else plan.updated++;
             if(changed&&plan.added+plan.updated<=8)plan.changes.append("\n").append(old==null?"新增：":"更新：").append(row.optString("transliteration")).append(" · ").append(id);
             if (changed) merged.put(id,position,row);
@@ -198,28 +220,31 @@ public final class DictionaryStore {
     public synchronized File audio(JSONObject row) {
         String name = ReferenceDefinitions.audioFile(row);
         if (!AUDIO_NAME.matcher(name).matches()) return null;
-        try (ZipFile pack = BuildConfig.LITE ? voice.open() : null) {
-            String actual = voice.resolve(pack, name);
-            // A cached v1 MP3 must never shadow its v2 Opus recording. Keep
-            // derived bytes out of the content-addressed user import directory.
-            File target = actual.equals(name) ? localAudio(name)
-                    : new File(context.getCacheDir(), "voice-v2/" + actual);
-            if (target.isFile()) return target;
-            AtomicFile file = new AtomicFile(target);
-            try (InputStream in = recording(actual, pack)) {
-                if (in == null) return null;
-                FileOutputStream out = file.startWrite();
-                try {
-                    copy(in, out);
-                    file.finishWrite(out);
-                    return target;
-                } catch (IOException e) {
-                    file.failWrite(out);
-                    throw e;
+        synchronized (voice) {
+            try {
+                ZipFile pack = BuildConfig.LITE ? voice.acquire() : null;
+                String actual = voice.resolve(pack, name);
+                // A cached v1 MP3 must never shadow its v2 Opus recording. Keep
+                // derived bytes out of the content-addressed user import directory.
+                File target = actual.equals(name) ? localAudio(name)
+                        : new File(context.getCacheDir(), "voice-v2/" + actual);
+                if (target.isFile()) return target;
+                AtomicFile file = new AtomicFile(target);
+                try (InputStream in = recording(actual, pack)) {
+                    if (in == null) return null;
+                    FileOutputStream out = file.startWrite();
+                    try {
+                        copy(in, out);
+                        file.finishWrite(out);
+                        return target;
+                    } catch (IOException e) {
+                        file.failWrite(out);
+                        throw e;
+                    }
                 }
+            } catch (IOException e) {
+                return null;
             }
-        } catch (IOException e) {
-            return null;
         }
     }
 

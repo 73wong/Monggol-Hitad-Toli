@@ -2,20 +2,63 @@ package org.example.mongoldictionary;
 import org.json.JSONObject;
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.regex.Pattern;
 /** Optional transliteration equivalences; FVS/joiners fold for search while NNBSP/MVS stay distinct. */
 public final class SearchRules {
     public static final String[] FIELDS={"mongolian","transliteration","pronunciation_extra","definition"};
+    private static final Pattern HOMOGRAPH_SUFFIX_PATTERN = Pattern.compile("\\s*/\\d+$");
+    private static final Pattern NEWLINE_PATTERN = Pattern.compile("\\n");
+    private static final Pattern SLASH_SEP_PATTERN = Pattern.compile(" / ", Pattern.LITERAL);
+    private static final Pattern SENSE_SPLIT_PATTERN = Pattern.compile("[①-⑳㉑-㉟㊱-㊿]|〔[^〕]+〕");
+    private static final Pattern TAG_PAREN_PATTERN = Pattern.compile("〈[^〉]+〉|\\([^)]*\\)");
+    private static final Pattern GLOSS_SPLIT_PATTERN = Pattern.compile("[：。；（]");
+
+    static final class PreparedQuery {
+        final String rawTrimmed;
+        final String q;
+        final String cyrQ;
+        final String tq;
+        final int scope;
+        final int mode;
+        final boolean ignoreCase;
+        final boolean fuzzy;
+        final boolean foldCyrillic;
+        final boolean hasMongol;
+        final boolean hasAsciiTranslit;
+
+        PreparedQuery(String query, int scope, int mode, boolean ignoreCase, boolean fuzzy, boolean foldCyrillic) {
+            this.rawTrimmed = prepare(query, false);
+            this.q = ignoreCase ? prepare(query, true) : this.rawTrimmed;
+            this.cyrQ = (foldCyrillic && !ignoreCase) ? prepare(query, true) : this.q;
+            this.tq = prepare(TransliterationDisplay.toSearchAscii(query), ignoreCase);
+            this.scope = scope;
+            this.mode = mode;
+            this.ignoreCase = ignoreCase;
+            this.fuzzy = fuzzy;
+            this.foldCyrillic = foldCyrillic;
+            this.hasMongol = hasMongolScript(this.rawTrimmed);
+            this.hasAsciiTranslit = hasAsciiLetter(this.tq);
+        }
+    }
+
     private static boolean isMongolSearchControl(char c){
         return (c>='\u180b'&&c<='\u180d')||c=='\u180f'||c=='\u200c'||c=='\u200d';
     }
     public static String prepare(String s,boolean ignoreCase){
-        StringBuilder b=new StringBuilder(s.length());
-        for(int i=0;i<s.length();i++){
+        int len=s.length();
+        boolean ascii=true;
+        StringBuilder b=new StringBuilder(len);
+        for(int i=0;i<len;i++){
             char c=s.charAt(i);
-            if(isMongolSearchControl(c))continue;
-            b.append((c>='\u2010'&&c<='\u2015')||c=='\u2212'||c=='\uFF0D'?'-':c);
+            if(c>=128){
+                if(isMongolSearchControl(c))continue;
+                if((c>='\u2010'&&c<='\u2015')||c=='\u2212'||c=='\uFF0D'){b.append('-');continue;}
+                ascii=false;
+            }
+            b.append(c);
         }
-        String n=Normalizer.normalize(b.toString().trim(),Normalizer.Form.NFC);
+        String trimmed=b.toString().trim();
+        String n=ascii?trimmed:Normalizer.normalize(trimmed,Normalizer.Form.NFC);
         return ignoreCase?n.toLowerCase(Locale.ROOT):n;
     }
     private static String stripDisplayMarkers(String s){
@@ -43,12 +86,13 @@ public final class SearchRules {
         if(field==0&&value.contains(" / ")){
             java.util.LinkedHashSet<String> forms=new java.util.LinkedHashSet<>();
             forms.add(value);
-            for(String p:value.split(" / ")){String t=p.trim();if(!t.isEmpty())forms.add(t);}
+            for(String p:SLASH_SEP_PATTERN.split(value)){String t=p.trim();if(!t.isEmpty())forms.add(t);}
             return forms.toArray(new String[0]);
         }
         if(field==2){
             java.util.LinkedHashSet<String> forms=new java.util.LinkedHashSet<>();
-            for(String line:value.split("\\n")){
+            String[] lines=value.indexOf('\n')>=0?NEWLINE_PATTERN.split(value):new String[]{value};
+            for(String line:lines){
                 forms.add(line);
                 String trimmed=line.trim();
                 int open=trimmed.indexOf('(');
@@ -66,13 +110,14 @@ public final class SearchRules {
         }
         if(field==1){
             java.util.LinkedHashSet<String> forms=new java.util.LinkedHashSet<>();
-            for(String rawForm:value.split(" / ")){
+            String[] rawParts=value.contains(" / ")?SLASH_SEP_PATTERN.split(value):new String[]{value};
+            for(String rawForm:rawParts){
                 String[] tildeParts=rawForm.indexOf('～')>=0?rawForm.split("～"):new String[0];
                 java.util.ArrayList<String> parts=new java.util.ArrayList<>();
                 parts.add(rawForm);
                 for(String tp:tildeParts)if(!tp.isEmpty())parts.add(tp);
                 for(String form:parts){
-                    String base=form.replaceFirst("\\s*/\\d+$","");
+                    String base=form.indexOf('/')>=0?HOMOGRAPH_SUFFIX_PATTERN.matcher(form).replaceFirst(""):form;
                     String[] rawForms=base.equals(form)?new String[]{form}:new String[]{form,base};
                     for(String candidate:rawForms){
                         String[] expanded=(candidate.startsWith("-")&&candidate.length()>1)?new String[]{candidate,candidate.substring(1)}:new String[]{candidate};
@@ -231,8 +276,8 @@ public final class SearchRules {
                 if(hasMnSense)forms.add(original);
                 forms.add(preparedDisplay);
                 if(preparedDisplay.indexOf('\u202f')>=0)forms.add(preparedDisplay.replace('\u202f',' '));
-                for(String sense:preparedDisplay.split("[①-⑳㉑-㉟㊱-㊿]|〔[^〕]+〕")){
-                    String gloss=sense.replaceAll("〈[^〉]+〉|\\([^)]*\\)","").split("[：。；（]",2)[0];
+                for(String sense:SENSE_SPLIT_PATTERN.split(preparedDisplay)){
+                    String gloss=GLOSS_SPLIT_PATTERN.split(TAG_PAREN_PATTERN.matcher(sense).replaceAll(""),2)[0];
                     for(String term:gloss.split("，"))if(!term.trim().isEmpty())forms.add(term.trim());
                 }
                 return forms.toArray(new String[0]);
@@ -248,24 +293,24 @@ public final class SearchRules {
         return matches(row,query,scope,mode,ignoreCase,fuzzy,false);
     }
     public static boolean matches(JSONObject row,String query,int scope,int mode,boolean ignoreCase,boolean fuzzy,boolean foldCyrillic){
-        String rawTrimmed=prepare(query,false);if(rawTrimmed.isEmpty())return false;
-        String q=ignoreCase?prepare(query,true):rawTrimmed;
-        String cyrQ=foldCyrillic&&!ignoreCase?prepare(query,true):q;
-        String tq=prepare(TransliterationDisplay.toSearchAscii(query),ignoreCase);
+        return matches(row,new PreparedQuery(query,scope,mode,ignoreCase,fuzzy,foldCyrillic));
+    }
+    static boolean matches(JSONObject row,PreparedQuery pq){
+        if(pq.rawTrimmed.isEmpty())return false;
         for(int i=0;i<FIELDS.length;i++){
-            if(scope!=0&&scope!=i+1)continue;
-            boolean fieldFold=ignoreCase||(foldCyrillic&&i==2);
-            String target=i==1?tq:(i==2?cyrQ:q);
+            if(pq.scope!=0&&pq.scope!=i+1)continue;
+            boolean fieldFold=pq.ignoreCase||(pq.foldCyrillic&&i==2);
+            String target=i==1?pq.tq:(i==2?pq.cyrQ:pq.q);
             // Multiple Cyrillic variants are independent alternatives, not a joined word.
             String[] variants=fieldVariants(row,i,fieldFold);
-            for(String v:variants)if(fuzzy&&i==1?transliterationMatches(v,target,mode):(mode==0?v.startsWith(target):mode==1?v.equals(target):mode==2?v.endsWith(target):v.contains(target)))return true;
+            for(String v:variants)if(pq.fuzzy&&i==1?transliterationMatches(v,target,pq.mode):(pq.mode==0?v.startsWith(target):pq.mode==1?v.equals(target):pq.mode==2?v.endsWith(target):v.contains(target)))return true;
         }
-        if(scope==1&&mode==3&&hasMongolScript(rawTrimmed)){
-            for(String v:fieldVariants(row,3,ignoreCase))if(v.contains(q))return true;
+        if(pq.scope==1&&pq.mode==3&&pq.hasMongol){
+            for(String v:fieldVariants(row,3,pq.ignoreCase))if(v.contains(pq.q))return true;
         }
-        if((scope==0||scope==2)&&mode==3){
-            for(String v:exampleTranslitVariants(row,ignoreCase)){
-                if(fuzzy?transliterationMatches(v,tq,3):v.contains(tq))return true;
+        if((pq.scope==0||pq.scope==2)&&pq.mode==3&&pq.hasAsciiTranslit){
+            for(String v:exampleTranslitVariants(row,pq.ignoreCase)){
+                if(pq.fuzzy?transliterationMatches(v,pq.tq,3):v.contains(pq.tq))return true;
             }
         }
         return false;
@@ -322,7 +367,7 @@ public final class SearchRules {
         return null;
     }
 
-    private static boolean hasAsciiLetter(String s) {
+    static boolean hasAsciiLetter(String s) {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;

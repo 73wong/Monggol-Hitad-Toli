@@ -121,6 +121,20 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
         return found;
     }
 
+    /** O(1) indexed duplicate headword check for CSV import preview (replaces 53k-row full scan). */
+    boolean hasHeadword(String head, String latin, Map<Integer, JSONObject> excludedPositions) {
+        try (Cursor c = db.rawQuery("SELECT DISTINCT pos FROM search_values WHERE field=1 AND n=?",
+                new String[]{SearchRules.prepare(head, false)})) {
+            while (c.moveToNext()) {
+                int pos = c.getInt(0);
+                if (excludedPositions != null && excludedPositions.containsKey(pos)) continue;
+                JSONObject row = get(pos);
+                if (head.equals(row.optString("mongolian")) && latin.equals(row.optString("transliteration"))) return true;
+            }
+        }
+        return false;
+    }
+
     int countAudio(){
         String sql = "SELECT count(*) FROM entries WHERE " +
                 "(instr(payload, '\"audio_file\":\"') > 0 AND instr(payload, '\"audio_file\":\"\"') = 0) OR " +
@@ -139,8 +153,8 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
     }
 
     SearchPage searchPage(String query,int scope,int mode,boolean folded,boolean ambiguous,boolean foldCyrillic,Set<String> favorites,boolean starsOnly,int limit,java.util.function.BooleanSupplier cancelled){
-        String q=SearchRules.prepare(query,folded);
-        if(q.isEmpty())return new SearchPage(Collections.emptyList(),false);
+        SearchRules.PreparedQuery pq=new SearchRules.PreparedQuery(query,scope,mode,folded,ambiguous,foldCyrillic);
+        if(pq.rawTrimmed.isEmpty())return new SearchPage(Collections.emptyList(),false);
 
         // Fast path when filtering inside favorites: look up only favorited entries directly by ID.
         if(starsOnly){
@@ -149,16 +163,16 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
             for(String id:favorites){
                 if(cancelled.getAsBoolean())return new SearchPage(Collections.emptyList(),false);
                 JSONObject row=lookup.get(id);
-                if(row!=null&&SearchRules.matches(row,query,scope,mode,folded,ambiguous,foldCyrillic))favHits.add(row);
+                if(row!=null&&SearchRules.matches(row,pq))favHits.add(row);
             }
             return new SearchPage(favHits,false);
         }
 
-        String cyrQuery=foldCyrillic&&!folded?SearchRules.prepare(query,true):q;
-        String tq=SearchRules.prepare(TransliterationDisplay.toSearchAscii(query),folded);
+        String q=pq.q;
+        String cyrQuery=pq.cyrQ;
         String litColumn=folded?"c":"n";
         String transColumn=ambiguous?(folded?"fc":"f"):litColumn;
-        String transQuery=ambiguous?fuzzy(tq):tq;
+        String transQuery=ambiguous?fuzzy(pq.tq):pq.tq;
 
         LinkedHashMap<Integer,JSONObject> collected=new LinkedHashMap<>();
         boolean hasMore=false;
@@ -169,17 +183,17 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
             if(cancelled.getAsBoolean())return new SearchPage(Collections.emptyList(),false);
             int remaining=limit-collected.size();
             if(remaining<=0){hasMore=true;break;}
-            if(collectStage(query,scope,mode,folded,ambiguous,foldCyrillic,q,cyrQuery,transQuery,litColumn,transColumn,stage,remaining+1,false,collected,cancelled)){
+            if(collectStage(pq,q,cyrQuery,transQuery,litColumn,transColumn,stage,remaining+1,false,collected,cancelled)){
                 hasMore=true;
             }
             if(collected.size()>limit){
                 hasMore=true;
                 break;
             }
-            if(stage==3&&(scope==0||(scope==2&&mode==3)||(scope==1&&mode==3&&SearchRules.hasMongolScript(q)))){
+            if(stage==3&&((scope==1&&mode==3&&pq.hasMongol)||((scope==0||(scope==2&&mode==3))&&pq.hasAsciiTranslit))){
                 remaining=limit-collected.size();
                 if(remaining<=0){hasMore=true;break;}
-                if(collectStage(query,scope,mode,folded,ambiguous,foldCyrillic,q,cyrQuery,transQuery,litColumn,transColumn,stage,remaining+1,true,collected,cancelled)){
+                if(collectStage(pq,q,cyrQuery,transQuery,litColumn,transColumn,stage,remaining+1,true,collected,cancelled)){
                     hasMore=true;
                 }
                 if(collected.size()>limit){
@@ -197,48 +211,88 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
         return new SearchPage(items,hasMore);
     }
 
-    private boolean collectStage(String rawQuery,int scope,int requestedMode,boolean folded,boolean ambiguous,boolean foldCyrillic,String q,String cyrQuery,String transQuery,String litColumn,String transColumn,int sqlMode,int fetchLimit,boolean examplePass,LinkedHashMap<Integer,JSONObject> collected,java.util.function.BooleanSupplier cancelled){
+    /** Explicitly include partial-index predicate `field IN (2, 5)` so SQLite uses covering indexes search_f/search_fc (300x faster). */
+    private static String fieldCond(String prefix,int field,String col){
+        return (col.equals("f")||col.equals("fc"))
+                ? prefix+"field IN (2, 5) AND "+prefix+"field="+field
+                : prefix+"field="+field;
+    }
+
+    private boolean collectStage(SearchRules.PreparedQuery pq,String q,String cyrQuery,String transQuery,String litColumn,String transColumn,int sqlMode,int fetchLimit,boolean examplePass,LinkedHashMap<Integer,JSONObject> collected,java.util.function.BooleanSupplier cancelled){
+        int scope=pq.scope;
+        boolean folded=pq.ignoreCase,ambiguous=pq.fuzzy,foldCyrillic=pq.foldCyrillic;
+        boolean indexedMode=(sqlMode==0||sqlMode==1);
         List<String> args=new ArrayList<>();
-        String where;
+        // Over-fetch slightly when deduplicating across earlier stages to keep pagination accurate.
+        int targetSize=collected.size()+fetchLimit;
+        int sqlLimit=targetSize+1;
+        String sql;
         if(examplePass){
+            String where;
             if(scope==1){
                 where="sv.field=4 AND ("+predicate("sv."+litColumn,sqlMode)+")";
                 addArgs(args,q,sqlMode);
             }else{
-                where="sv.field=5 AND ("+predicate("sv."+transColumn,sqlMode)+")";
+                where=fieldCond("sv.",5,transColumn)+" AND ("+predicate("sv."+transColumn,sqlMode)+")";
                 addArgs(args,transQuery,sqlMode);
             }
+            args.add(String.valueOf(sqlLimit));
+            sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE "+where+" LIMIT ?";
         }else if(scope==2){
-            where="sv.field=? AND ("+predicate("sv."+transColumn,sqlMode)+")";
-            args.add("2");addArgs(args,transQuery,sqlMode);
+            String where=fieldCond("sv.",2,transColumn)+" AND ("+predicate("sv."+transColumn,sqlMode)+")";
+            addArgs(args,transQuery,sqlMode);
+            args.add(String.valueOf(sqlLimit));
+            sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE "+where+" LIMIT ?";
         }else if(scope==3){
             String cyrCol=(folded||foldCyrillic)?"c":"n";
-            where="sv.field=? AND ("+predicate("sv."+cyrCol,sqlMode)+")";
-            args.add("3");addArgs(args,cyrQuery,sqlMode);
+            String where="sv.field=3 AND ("+predicate("sv."+cyrCol,sqlMode)+")";
+            addArgs(args,cyrQuery,sqlMode);
+            args.add(String.valueOf(sqlLimit));
+            sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE "+where+" LIMIT ?";
         }else if(scope!=0){
-            where="sv.field=? AND ("+predicate("sv."+litColumn,sqlMode)+")";
+            String where="sv.field=? AND ("+predicate("sv."+litColumn,sqlMode)+")";
             args.add(String.valueOf(scope));addArgs(args,q,sqlMode);
+            args.add(String.valueOf(sqlLimit));
+            sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE "+where+" LIMIT ?";
         }else if(foldCyrillic&&!folded){
             if(!ambiguous&&transQuery.equals(q)){
-                where="((sv.field=3 AND "+predicate("sv.c",sqlMode)+") OR (sv.field IN (1,2,4) AND "+predicate("sv.n",sqlMode)+"))";
-                addArgs(args,cyrQuery,sqlMode);addArgs(args,q,sqlMode);
+                if(indexedMode){
+                    sql="SELECT DISTINCT e.pos, e.payload FROM (" +
+                        "SELECT pos FROM search_values WHERE field=3 AND "+predicate("c",sqlMode) +
+                        " UNION ALL SELECT pos FROM search_values WHERE field IN (1,2,4) AND "+predicate("n",sqlMode) +
+                        ") sv JOIN entries e ON e.pos=sv.pos LIMIT ?";
+                }else{
+                    sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE ((sv.field=3 AND "+predicate("sv.c",sqlMode)+") OR (sv.field IN (1,2,4) AND "+predicate("sv.n",sqlMode)+")) LIMIT ?";
+                }
+                addArgs(args,cyrQuery,sqlMode);addArgs(args,q,sqlMode);args.add(String.valueOf(sqlLimit));
             }else{
-                where="((sv.field=2 AND "+predicate("sv."+transColumn,sqlMode)+") OR (sv.field=3 AND "+predicate("sv.c",sqlMode)+") OR (sv.field IN (1,4) AND "+predicate("sv.n",sqlMode)+"))";
-                addArgs(args,transQuery,sqlMode);addArgs(args,cyrQuery,sqlMode);addArgs(args,q,sqlMode);
+                if(indexedMode){
+                    sql="SELECT DISTINCT e.pos, e.payload FROM (" +
+                        "SELECT pos FROM search_values WHERE "+fieldCond("",2,transColumn)+" AND "+predicate(transColumn,sqlMode) +
+                        " UNION ALL SELECT pos FROM search_values WHERE field=3 AND "+predicate("c",sqlMode) +
+                        " UNION ALL SELECT pos FROM search_values WHERE field IN (1,4) AND "+predicate("n",sqlMode) +
+                        ") sv JOIN entries e ON e.pos=sv.pos LIMIT ?";
+                }else{
+                    sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE (("+fieldCond("sv.",2,transColumn)+" AND "+predicate("sv."+transColumn,sqlMode)+") OR (sv.field=3 AND "+predicate("sv.c",sqlMode)+") OR (sv.field IN (1,4) AND "+predicate("sv.n",sqlMode)+")) LIMIT ?";
+                }
+                addArgs(args,transQuery,sqlMode);addArgs(args,cyrQuery,sqlMode);addArgs(args,q,sqlMode);args.add(String.valueOf(sqlLimit));
             }
         }else if(!ambiguous&&transQuery.equals(q)){
-            where="(sv.field IN (1,2,3,4) AND "+predicate("sv."+litColumn,sqlMode)+")";
-            addArgs(args,q,sqlMode);
+            String where="(sv.field IN (1,2,3,4) AND "+predicate("sv."+litColumn,sqlMode)+")";
+            addArgs(args,q,sqlMode);args.add(String.valueOf(sqlLimit));
+            sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE "+where+" LIMIT ?";
         }else{
-            where="((sv.field=2 AND "+predicate("sv."+transColumn,sqlMode)+") OR (sv.field IN (1,3,4) AND "+predicate("sv."+litColumn,sqlMode)+"))";
-            addArgs(args,transQuery,sqlMode);addArgs(args,q,sqlMode);
+            if(indexedMode){
+                sql="SELECT DISTINCT e.pos, e.payload FROM (" +
+                    "SELECT pos FROM search_values WHERE "+fieldCond("",2,transColumn)+" AND "+predicate(transColumn,sqlMode) +
+                    " UNION ALL SELECT pos FROM search_values WHERE field IN (1,3,4) AND "+predicate(litColumn,sqlMode) +
+                    ") sv JOIN entries e ON e.pos=sv.pos LIMIT ?";
+            }else{
+                sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE (("+fieldCond("sv.",2,transColumn)+" AND "+predicate("sv."+transColumn,sqlMode)+") OR (sv.field IN (1,3,4) AND "+predicate("sv."+litColumn,sqlMode)+")) LIMIT ?";
+            }
+            addArgs(args,transQuery,sqlMode);addArgs(args,q,sqlMode);args.add(String.valueOf(sqlLimit));
         }
-        // Over-fetch slightly when deduplicating across earlier stages to keep pagination accurate.
-        int targetSize=collected.size()+fetchLimit;
-        int sqlLimit=targetSize+1;
-        args.add(String.valueOf(sqlLimit));
         // Avoid global temp B-tree sort before LIMIT so single-char & prefix queries return in milliseconds.
-        String sql="SELECT DISTINCT e.pos, e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos WHERE "+where+" LIMIT ?";
         int seenInStage=0;
         try(Cursor cursor=db.rawQuery(sql,args.toArray(new String[0]))){
             while(cursor.moveToNext()){
@@ -251,7 +305,7 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
                     try{row=new JSONObject(cursor.getString(1));cache.put(pos,row);}
                     catch(org.json.JSONException ignored){continue;}
                 }
-                if(SearchRules.matches(row,rawQuery,scope,requestedMode,folded,ambiguous,foldCyrillic)){
+                if(SearchRules.matches(row,pq)){
                     collected.put(pos,row);
                     if(collected.size()>=targetSize)break;
                 }

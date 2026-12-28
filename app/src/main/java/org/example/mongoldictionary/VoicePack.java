@@ -1,6 +1,7 @@
 package org.example.mongoldictionary;
 
 import android.content.Context;
+import android.util.LruCache;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -11,6 +12,11 @@ import java.util.zip.ZipFile;
 final class VoicePack {
     private final Context context;
     private final File v1, v2;
+    private final LruCache<String, Boolean> bundledCache = new LruCache<>(2048);
+    private ZipFile cachedPack;
+    private File cachedFile;
+    private long cachedLength = -1;
+    private long cachedModified = -1;
 
     VoicePack(Context context) {
         this.context = context;
@@ -32,10 +38,45 @@ final class VoicePack {
     }
 
     ZipFile open() throws IOException {
+        File file = activeArchive();
+        return file == null ? null : new ZipFile(file);
+    }
+
+    private File activeArchive() {
         switch (version()) {
-            case 2: return new ZipFile(v2);
-            case 1: return new ZipFile(v1);
+            case 2: return v2;
+            case 1: return v1;
             default: return null;
+        }
+    }
+
+    /** Reuse a single parsed ZipFile Central Directory across audio taps instead of reparsing 26k entries each time. */
+    synchronized ZipFile acquire() throws IOException {
+        File file = activeArchive();
+        if (file == null) {
+            closeCached();
+            return null;
+        }
+        long len = file.length();
+        long mod = file.lastModified();
+        if (cachedPack != null && file.equals(cachedFile) && len == cachedLength && mod == cachedModified) {
+            return cachedPack;
+        }
+        closeCached();
+        cachedPack = new ZipFile(file);
+        cachedFile = file;
+        cachedLength = len;
+        cachedModified = mod;
+        return cachedPack;
+    }
+
+    synchronized void closeCached() {
+        if (cachedPack != null) {
+            try { cachedPack.close(); } catch (IOException ignored) {}
+            cachedPack = null;
+            cachedFile = null;
+            cachedLength = -1;
+            cachedModified = -1;
         }
     }
 
@@ -50,11 +91,16 @@ final class VoicePack {
     }
 
     boolean bundled(String name) {
+        Boolean cached = bundledCache.get(name);
+        if (cached != null) return cached;
+        boolean found;
         try (InputStream ignored = context.getAssets().open("audio/" + name)) {
-            return true;
+            found = true;
         } catch (IOException missing) {
-            return false;
+            found = false;
         }
+        bundledCache.put(name, found);
+        return found;
     }
 
     void install(InputStream source) throws Exception {
@@ -83,6 +129,7 @@ final class VoicePack {
                     if (pack.size() != (isV2 ? BuildConfig.VOICE_V2_FILES : BuildConfig.VOICE_FILES)) throw invalid();
                 }
                 File target = isV2 ? v2 : v1;
+                closeCached();
                 Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE,
                         StandardCopyOption.REPLACE_EXISTING);
                 // Only retire the previous private copy after the verified replacement is durable.
