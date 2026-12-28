@@ -21,13 +21,13 @@ python3 -B -m unittest discover -s tools
 **复现已发布版本**时，请把同一标签的源码和附件放在一起使用。下载的数据库和语音包请保存在源码目录外。
 
 <!-- BEGIN GENERATED BUILD INPUTS -->
-| v1.7.0 | 用途 |
+| v1.8.0 | 用途 |
 | --- | --- |
-| [源码 ZIP](https://github.com/73wong/mongolian-chinese-dictionary/archive/refs/tags/v1.7.0.zip) | 解压后进入项目根目录 |
-| [dictionary.db](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/dictionary.db) | 两个版本共用，53,087 条，80.4 MB |
-| [toli-voice-v2.zip](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.7.0/toli-voice-v2.zip) | 仅全量版需要，218.7 MB |
+| [源码 ZIP](https://github.com/73wong/mongolian-chinese-dictionary/archive/refs/tags/v1.8.0.zip) | 解压后进入项目根目录 |
+| [dictionary.db](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.8.0/dictionary.db) | 两个版本共用，53,203 条，80.6 MB |
+| [toli-voice-v2.zip](https://github.com/73wong/mongolian-chinese-dictionary/releases/download/v1.8.0/toli-voice-v2.zip) | 仅全量版需要，219.9 MB |
 
-v1.7.0 的 `dictionary.db` SHA-256 为 `427aa9cb99c26674b117b85905f87b13e957ccf9d95a6a7aa707c8c471f8cc31`。
+v1.8.0 的 `dictionary.db` SHA-256 为 `ec9272936ead78ac39066708a1b255b5343dd7a368e07e3521df6bc0b9ec58c9`。
 <!-- END GENERATED BUILD INPUTS -->
 
 **构建 `main` 或其他提交**时，先查看该提交的 [data/manifest.json](../data/manifest.json)。只有 `database_sha256` 与上表一致，才能使用上面的数据库。即使应用版本号相同，开发中的词库也可能已经更新。如果不一致，请使用该提交对应的词库实验室导出文件或全量 APK。没有匹配文件时，请解压上面的稳定版源码，在它的根目录构建。

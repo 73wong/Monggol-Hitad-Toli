@@ -2,7 +2,7 @@
 
 一款离线使用的 Android 蒙汉词典。支持传统蒙古文、西里尔蒙古文、拉丁转写和汉语检索。
 
-[English](README_EN.md) · [下载](https://github.com/73wong/mongolian-chinese-dictionary/releases) · [版本说明](docs/releases/v1.7.0.md) · [数据来源与致谢](docs/data-sources.md) · [反馈问题](https://github.com/73wong/mongolian-chinese-dictionary/issues)
+[English](README_EN.md) · [下载](https://github.com/73wong/mongolian-chinese-dictionary/releases) · [版本说明](docs/releases/v1.8.0.md) · [数据来源与致谢](docs/data-sources.md) · [反馈问题](https://github.com/73wong/mongolian-chinese-dictionary/issues)
 
 | 搜索 mori | 马 · mori(n) | 书 · nom | 牲畜 · mal |
 | :---: | :---: | :---: | :---: |
@@ -91,11 +91,11 @@ Toli 的大部分词头、拉丁转写、音标、汉语释义和录音整理自
 手机是 Android 8.0 或更新版本就行。没有广告，不用注册。
 
 <!-- BEGIN GENERATED DOWNLOADS -->
-| [下载 v1.7.0](https://github.com/73wong/mongolian-chinese-dictionary/releases/tag/v1.7.0) | 大小 | 怎么选 |
+| [下载 v1.8.0](https://github.com/73wong/mongolian-chinese-dictionary/releases/tag/v1.8.0) | 大小 | 怎么选 |
 | --- | ---: | --- |
-| `toli-full.apk` | 252.6 MB | 想听读音，装这一个就够了 |
-| `toli-lite.apk` | 18.5 MB | 词库一样完整，省去录音 |
-| `toli-voice-v2.zip` | 218.7 MB | 轻量版以后想听读音，再下载导入。已导入 v2 的可以继续用 |
+| `toli-full.apk` | 253.6 MB | 想听读音，装这一个就够了 |
+| `toli-lite.apk` | 18.3 MB | 词库一样完整，省去录音 |
+| `toli-voice-v2.zip` | 219.9 MB | 轻量版以后想听读音，再下载导入。已导入 v2 的可以继续用 |
 <!-- END GENERATED DOWNLOADS -->
 
 可以输入传统蒙古文、西里尔蒙古文或拉丁转写。只记得汉语意思，选“全部字段”，连例句也能搜到。传统蒙古文竖着读，长按一个词，拖动两头的手柄就能选中想复制的部分。
@@ -103,13 +103,13 @@ Toli 的大部分词头、拉丁转写、音标、汉语释义和录音整理自
 换手机前，在「设置 → 数据管理 → 收藏管理」里可以[导出收藏词表](docs/import-guide.md)。在新手机上导入同一份 CSV 就能合并收藏。最近查词只留在本机。
 
 <!-- BEGIN GENERATED DICTIONARY COVERAGE -->
-到 v1.7.0，词典收了 **53,087** 条。音标和录音统计包含通过“参见”能查到读音的词条。
+到 v1.8.0，词典收了 **53,203** 条。音标和录音统计包含通过“参见”能查到读音的词条。
 
 | 项目 | 已有 | 缺少 |
 | --- | ---: | ---: |
-| 西里尔蒙古文 | 51,364 | 1,723 |
-| 国际音标 | 50,599 | 2,488 |
-| 真人录音 | 25,916 | 27,171 |
+| 西里尔蒙古文 | 51,466 | 1,737 |
+| 国际音标 | 50,708 | 2,495 |
+| 真人录音 | 26,090 | 27,113 |
 <!-- END GENERATED DICTIONARY COVERAGE -->
 
 录音目前只覆盖约一半词条。缺录音的地方暂时留空，没有用近似词的录音或合成语音替代。西里尔拼写和汉语释义也还在校对，以上数字只统计有多少条能查到对应内容。
