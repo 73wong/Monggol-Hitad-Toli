@@ -85,6 +85,17 @@ public final class SearchChecks {
   int[] mMon=SearchRules.findDefinitionMatch(exDef,"ᠲᠩᠷᠢ ᠶᠢᠨ",1,false,false);
   check(mMon!=null&&exDef.substring(mMon[0],mMon[1]).equals("ᠲᠩᠷᠢ\u202fᠶᠢᠨ"));
 
+  JSONObject velarEx=new JSONObject()
+      .put("mongolian","ᠵᠢᠱᠢᠶ᠎ᠡ")
+      .put("transliteration","jiSiy_e")
+      .put("definition","①例：ᠵᠠᠬᠢᠷᠭ᠎ᠠ ᠪᠢᠴᠢᠭ᠌ ᠱᠠᠭᠠᠬᠢᠲᠤᠨᠠᠬᠤ ᠱᠠᠭᠢᠮᠤᠨᠢ ᠠᠶᠤᠯᠭᠦᠢ ᠠᠷᠵᠠᠭᠬᠢᠬᠦ ᠪᠣᠯᠱᠧᠸᠢᠭ 公文。");
+  for(String q:new String[]{"jakirGa","bicig","SaGakitunaqu","Sagimuni","ayulgUi","arjaGkikU","bolSEwig"})
+   check(SearchRules.matches(velarEx,q,2,3,false,false));
+  int[] mJak=SearchRules.findDefinitionMatch(velarEx.optString("definition"),"jakirGa",2,false,false);
+  check(mJak!=null&&velarEx.optString("definition").substring(mJak[0],mJak[1]).equals("ᠵᠠᠬᠢᠷᠭ᠎ᠠ"));
+  int[] mBic=SearchRules.findDefinitionMatch(velarEx.optString("definition"),"bicig",2,false,false);
+  check(mBic!=null&&velarEx.optString("definition").substring(mBic[0],mBic[1]).equals("ᠪᠢᠴᠢᠭ"));
+
   check(SearchRules.matches(new JSONObject().put("transliteration","aU'To'"),"aüto",2,1,false,false));
   check(SearchRules.matches(new JSONObject().put("transliteration","anaTomi"),"anatomi",2,1,false,false));
   check(SearchRules.matches(new JSONObject().put("transliteration","lEKCi"),"lēkci",2,1,false,false));

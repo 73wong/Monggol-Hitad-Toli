@@ -109,16 +109,50 @@ public final class SearchRules {
             default:return "";
         }
     }
+    private static boolean isMascVowel(char c) {
+        return c == '\u1820' || c == '\u1823' || c == '\u1824';
+    }
+    private static boolean isFemVowel(char c) {
+        return c == '\u1821' || c == '\u1825' || c == '\u1826' || c == '\u1827';
+    }
+    private static boolean isMongolFormatChar(char c) {
+        return (c >= '\u180b' && c <= '\u180f') || c == '\u200c' || c == '\u200d';
+    }
+    private static boolean isFrontVelar(String word, int start, int end, int pos, boolean hasMasc, boolean hasFem) {
+        for (int i = pos + 1; i < end; i++) {
+            char next = word.charAt(i);
+            if (isMongolFormatChar(next)) continue;
+            if (isMascVowel(next)) return false;
+            if (isFemVowel(next) || next == '\u1822') return true;
+            break;
+        }
+        if (!hasMasc) return true;
+        if (!hasFem) return false;
+        for (int i = pos - 1; i >= start; i--) {
+            char prev = word.charAt(i);
+            if (isMascVowel(prev)) return false;
+            if (isFemVowel(prev)) return true;
+        }
+        for (int i = pos + 1; i < end; i++) {
+            char next = word.charAt(i);
+            if (isMascVowel(next)) return false;
+            if (isFemVowel(next)) return true;
+        }
+        return false;
+    }
     private static String monWordToLatin(String word,int start,int end){
         boolean hasMasc=false,hasFem=false;
         for(int i=start;i<end;i++){
             char c=word.charAt(i);
-            if(c=='\u1820'||c=='\u1823'||c=='\u1824')hasMasc=true;
-            else if(c=='\u1821'||c=='\u1825'||c=='\u1826')hasFem=true;
+            if(isMascVowel(c))hasMasc=true;
+            else if(isFemVowel(c))hasFem=true;
         }
-        boolean front=hasFem&&!hasMasc;
         StringBuilder b=new StringBuilder();
-        for(int i=start;i<end;i++)b.append(mongolCharLatin(word.charAt(i),front));
+        for(int i=start;i<end;i++){
+            char c=word.charAt(i);
+            boolean front=(c=='\u182c'||c=='\u182d')&&isFrontVelar(word,start,end,i,hasMasc,hasFem);
+            b.append(mongolCharLatin(c,front));
+        }
         return b.toString();
     }
     private static boolean isMongolSpanChar(char c){
@@ -369,12 +403,13 @@ public final class SearchRules {
                     boolean hasMasc = false, hasFem = false;
                     for (int k = wStart; k < p; k++) {
                         char wc = def.charAt(k);
-                        if (wc == '\u1820' || wc == '\u1823' || wc == '\u1824') hasMasc = true;
-                        else if (wc == '\u1821' || wc == '\u1825' || wc == '\u1826') hasFem = true;
+                        if (isMascVowel(wc)) hasMasc = true;
+                        else if (isFemVowel(wc)) hasFem = true;
                     }
-                    boolean front = hasFem && !hasMasc;
                     for (int k = wStart; k < p; k++) {
-                        String mapped = mongolCharLatin(def.charAt(k), front);
+                        char wc = def.charAt(k);
+                        boolean front = (wc == '\u182c' || wc == '\u182d') && isFrontVelar(def, wStart, p, k, hasMasc, hasFem);
+                        String mapped = mongolCharLatin(wc, front);
                         for (int m = 0; m < mapped.length(); m++) {
                             char ch = mapped.charAt(m);
                             dash.append(ch); dS[dLen] = k; dE[dLen] = k + 1; dLen++;
