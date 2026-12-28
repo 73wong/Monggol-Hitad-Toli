@@ -9,13 +9,19 @@ ASSETS = ROOT/'app/src/main/assets'
 OUTPUT = ROOT/'app/build/lite-assets'
 
 
+RUNTIME_FILES = (
+    'ui-en.json', 'input-guide.json', 'import-compat.json',
+    'fonts/CharisSIL-Regular.ttf', 'fonts/CircledNumbers.otf',
+    'fonts/MongolianBaiti.ttf', 'fonts/LICENSE',
+    'input-guide/guide-english.png', 'input-guide/guide-chinese.png',
+)
+
+
 def copy_runtime_assets(output):
-    # Explicit allowlist keeps local archives, raw data and reviews out of both APKs.
-    output.mkdir(parents=True)
-    for name in ('fonts', 'input-guide'):
-        shutil.copytree(ASSETS/name, output/name, ignore=shutil.ignore_patterns('.DS_Store'))
-    for name in ('ui-en.json', 'input-guide.json', 'import-compat.json'):
-        shutil.copyfile(ASSETS/name, output/name)
+    for name in RUNTIME_FILES:
+        target = output / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ASSETS / name, target)
 
 
 def stage():

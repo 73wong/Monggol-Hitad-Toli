@@ -6,8 +6,6 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
-import subprocess
-import sys
 from zipfile import ZipFile
 
 from build_lite_assets import copy_runtime_assets
@@ -33,9 +31,10 @@ def verify_pack(stream, pin, database):
         ids = {Path(name).stem + ".mp3" for name in names}
         if len(ids) != len(names):
             raise ValueError("Duplicate voice IDs")
-    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+    with sqlite3.connect(database.resolve().as_uri() + "?mode=ro&immutable=1", uri=True) as db:
         for (row,) in db.execute("SELECT payload FROM entries"):
-            name = json.loads(row).get("audio_file")
+            entry = json.loads(row)
+            name = entry.get("audio_file") or entry.get("resolved_audio_file")
             if name and name not in ids:
                 raise ValueError("Missing voice v2 recording: " + name)
 
@@ -43,12 +42,9 @@ def verify_pack(stream, pin, database):
 def stage():
     pack = Path(os.environ.get("TOLI_VOICE_V2", DEFAULT_PACK)).expanduser()
     if not pack.is_file():
-        if "TOLI_VOICE_V2" in os.environ:
-            raise FileNotFoundError(pack)
-        print("No cached voice pack. Set TOLI_VOICE_V2 to the official ZIP or install "
-              "tools/requirements-voice.txt and FFmpeg with libopus to encode locally.", flush=True)
-        subprocess.run([sys.executable, str(ROOT / "tools/build_voice_v2.py"),
-                        "--ffmpeg", os.environ.get("FFMPEG", "ffmpeg")], check=True)
+        raise FileNotFoundError(
+            f"Missing voice pack: {pack}. Set TOLI_VOICE_V2 to the downloaded "
+            "toli-voice-v2.zip (see docs/building.md) or build with -Plite.")
     pin = json.loads((ROOT / "data/voice-v2.json").read_text())
     with pack.open("rb") as stream:
         verify_pack(stream, pin, ASSETS / "dictionary.db")

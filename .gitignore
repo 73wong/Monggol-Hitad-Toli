@@ -67,7 +67,7 @@ release/
 app/src/main/assets/audio/
 app/src/main/assets/dictionary.json
 
-# Generated runtime database & backups; rebuilt from offline archive + overlays
+# Restored runtime database and local backups
 app/src/main/assets/dictionary.db
 app/src/main/assets/dictionary.db.tmp
 app/src/main/assets/dictionary-db-version.txt
@@ -93,3 +93,14 @@ signing.properties
 *.secret.json
 hosts.json
 ssh-config
+
+# Local data and distribution files. Keep the three Android test fixtures.
+*.db
+*.zip
+*.mp3
+*.wav
+*.ogg
+*.m4a
+!app/src/androidTest/assets/sample-audio.zip
+!app/src/androidTest/assets/expansion-batch-01.zip
+!app/src/androidTest/assets/kereg.mp3

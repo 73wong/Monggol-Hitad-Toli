@@ -46,7 +46,7 @@ IPA and audio counts include pronunciations available through cross-references.
 - Read traditional Mongolian vertically. Long-press a word and drag the selection handles to copy part of a definition or example.
 - Compare written forms with pronunciations. The IPA transcriptions follow Chakhar pronunciation. Cyrillic spellings generally reflect Khalkha usage.
 - Listen to recordings offline with the Full edition or import the voice pack into Lite. Both editions include the same entries. Lite builds its search indexes on first launch.
-- Save favorites and [back up your lookup history](docs/import-guide.md) on your device.
+- Favorites and recent searches stay on your device. [Dictionary exports](docs/import-guide.md) include entries and available recordings only.
 
 ## Editorial work
 

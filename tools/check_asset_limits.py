@@ -99,6 +99,8 @@ def verify_java_caps(java_dirs=JAVA_DIRS) -> list[str]:
 
 def git_blob_sizes(ref: str = 'HEAD', root: Path = ROOT) -> dict[str, int]:
     """Return committed byte sizes of app/src/main/assets/* at ref, or empty if unavailable."""
+    if not (root / '.git').exists():
+        return {}
     try:
         out = subprocess.check_output(
             ['git', 'ls-tree', '-l', f'{ref}:app/src/main/assets'],

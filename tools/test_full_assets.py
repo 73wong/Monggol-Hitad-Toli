@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from build_lite_assets import copy_runtime_assets
+from build_lite_assets import RUNTIME_FILES, copy_runtime_assets
 from build_full_assets import verify_pack
 from build_signed_release import check_audio
 
@@ -30,12 +30,14 @@ class FullAssetsTest(unittest.TestCase):
             (folder / name).mkdir()
             (folder / name / 'sample').write_bytes(b'test')
         runtime = {'ui-en.json', 'input-guide.json', 'import-compat.json'}
-        for name in runtime | {'dictionary.json', 'definition-corrections.json', 'review.json'}:
+        for name in set(RUNTIME_FILES) | {'dictionary.json', 'definition-corrections.json', 'review.json'}:
             (folder / name).write_bytes(b'{}')
         staged = folder / 'staged'
         with patch('build_lite_assets.ASSETS', folder):
             copy_runtime_assets(staged)
         self.assertEqual({p.name for p in staged.iterdir()}, runtime | {'fonts', 'input-guide'})
+        self.assertEqual({p.relative_to(staged).as_posix() for p in staged.rglob('*') if p.is_file()},
+                         set(RUNTIME_FILES))
 
     @staticmethod
     def create(names):

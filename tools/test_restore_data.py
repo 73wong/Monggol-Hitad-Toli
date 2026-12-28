@@ -1,11 +1,12 @@
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 import tempfile
 import unittest
 from zipfile import ZipFile
 
-from restore_data import ASSETS, ROOT, install, verify
+from restore_data import ASSETS, ROOT, digest, install, verify
 
 
 class FinishedDictionaryTests(unittest.TestCase):
@@ -16,10 +17,16 @@ class FinishedDictionaryTests(unittest.TestCase):
         self.assets = self.root / 'assets'
         self.assets.mkdir()
         shutil.copyfile(ASSETS/'import-compat.json', self.assets/'import-compat.json')
+        self.source = self.root / 'dictionary.db'
+        with sqlite3.connect(self.source) as db:
+            db.execute('CREATE TABLE entries(pos INTEGER PRIMARY KEY)')
+            db.execute('INSERT INTO entries VALUES (0)')
+            db.execute('CREATE TABLE search_values(pos, field, n, c, f, fc)')
         self.pin = json.loads((ROOT / 'data/manifest.json').read_bytes())
+        self.pin.update(entries=1, database_sha256=digest(self.source))
 
     def test_offline_install_and_integrity(self):
-        install(ASSETS/'dictionary.db', self.assets, self.pin)
+        install(self.source, self.assets, self.pin)
         self.assertEqual((self.assets/'dictionary-db-version.txt').read_text().strip(),
                          self.pin['database_sha256'])
         (self.assets/'import-compat.json').write_bytes(b'{}')
@@ -36,6 +43,6 @@ class FinishedDictionaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             install(apk, self.assets, self.pin)
         with self.assertRaises(FileExistsError):
-            install(ASSETS/'dictionary.db', self.assets, self.pin)
+            install(self.source, self.assets, self.pin)
         self.assertEqual(target.read_bytes(), b'local')
         self.assertFalse((self.root/'unrelated').exists())

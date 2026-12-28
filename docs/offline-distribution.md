@@ -30,8 +30,6 @@ tools/build_distributions.sh
 ```sh
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 ./gradlew --project-cache-dir .gradle/lite-project -Plite :app:assembleDebug :app:assembleDebugAndroidTest
-# 可选，仅限已有完整原始 MP3 的维护者，常规构建跳过
-./gradlew :app:buildVoicePack :app:buildVoicePackV2
 ```
 
 - 默认 APK 路径为 `app/build/outputs/apk/debug/app-debug.apk`。轻量 APK 路径为 `app/build/lite/outputs/apk/debug/app-debug.apk`。
@@ -44,11 +42,8 @@ tools/build_distributions.sh
 全量版直接内置 v2 录音，轻量版按需导入同一份 ZIP。安装新版 APK 后，原来的 v1 包继续可用。更换时先留出新包所需空间，校验完成后才替换应用私有副本。下载目录中的源 ZIP 和用户导入的录音不受影响。
 
 - 全量构建优先读取环境变量 `TOLI_VOICE_V2` 指定的 ZIP，未设置时使用 `app/build/outputs/voice/toli-voice-v2.zip`。构建脚本校验整包 SHA-256、文件数和词库引用后，在 `app/build/full-assets/` 中展开录音。APK 没有额外内嵌一份 ZIP，首次启动也无需复制整包。源目录中的原始 MP3 保持不变。
-- 未指定外部包且缓存为空时，构建脚本会尝试从母版自动编码。仅此方式需要运行 `python3 -m pip install -r tools/requirements-voice.txt` 并准备带 libopus 的 FFmpeg 7.1。跨平台编码结果若与固定摘要不符，请使用官方 v2 包。
-- 原始 MP3 的 SHA-256 仍是词库引用。新包优先查找同名的 `.ogg`，保留原音的条目继续用 `.mp3`。Opus 缓存独立于旧版及用户导入目录。词库导出时使用实际音频扩展名。
-- 仅对左右声道相同的标准录音转码。10 毫秒一帧，以 −55 dBFS 检测首尾，尽量保留前 120 和后 180 毫秒。过短或裁剪比例过大的片段保留完整时长。采用 24 kHz 单声道输入和 48 kbps 可变码率 Opus，不加降噪或均衡。待复核、格式特殊或转码峰值越界的录音保留原始字节。
-- `python3 tools/voice_pilot.py --pilot 240` 可先试压。正式构建默认复用已通过 SHA-256 和文件名校验的 v2 ZIP。单独重编码可运行 `python3 tools/build_voice_v2.py --rebuild`。环境变量 `FFMPEG` 可为 Gradle 任务指定编码器路径，直接运行 Python 则使用 `--ffmpeg`。
-- 不同编码器或平台可能产生不同字节。若校验不一致，保留原版本，使用 `--candidate` 生成独立的 `app/build/outputs/voice/candidate-v2.zip`，核对 `verification/voice-study/` 内的候选摘要和逐文件 `v2.csv`。已发布的包应保留原校验值，变更内容另设版本。
+- 成品包缺失或不匹配时，全量构建会停止。请按[构建指南](building.md)指定已发布的语音包。语音编码和抽检由词库实验室独立完成。
+- 原始 MP3 的 SHA-256 仍是词库引用。新包优先查找同名的 .ogg，保留原音的条目继续用 .mp3。导出时使用实际音频扩展名。
 
 ## 回归测试
 
@@ -63,8 +58,8 @@ tools/android_checks.sh
 adb install -r app/build/lite/outputs/apk/debug/app-debug.apk
 adb install -r app/build/lite/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell mkdir -p /sdcard/Android/data/org.example.mongoldictionary/files
-adb push release/local-audit/toli-voice-v1.zip /sdcard/Android/data/org.example.mongoldictionary/files/
-adb push release/local-audit/toli-voice-v2.zip /sdcard/Android/data/org.example.mongoldictionary/files/
+adb push /path/to/toli-voice-v1.zip /sdcard/Android/data/org.example.mongoldictionary/files/
+adb push "$TOLI_VOICE_V2" /sdcard/Android/data/org.example.mongoldictionary/files/
 adb shell cmd uimode night yes
 tools/android_checks.sh voiceOnly searchUiOnly navigationOnly
 adb shell cmd uimode night no

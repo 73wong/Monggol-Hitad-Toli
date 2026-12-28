@@ -7,7 +7,7 @@ v1.2.0 的 APK 由 Android Debug 证书签名。后续本地 Release 构建使�
 | v1.2.0 和轮换后 Android 8.0–12L | Android Debug | `9e6d94a013d323e9a30df9a282bc38c173de98b3ca38a489f6715c743ef912bf` |
 | 轮换后 Android 13 及以上 | Toli Android Release | `d32d03244a4cc2f6f48647c0dd2e06c4719a501e6c3a33b58dafe103959b4a0e` |
 
-签名轮换通过旧密钥授权新证书继承应用数据。旧系统仍依赖旧私钥，应同时保护两把密钥。Android 13 及以上安装新签名后，旧签名没有回滚权限，不能指望用原调试包覆盖回退。建议在独立模拟器调试，更新前备份个人记录。
+签名轮换通过旧密钥授权新证书继承应用数据。旧系统仍依赖旧私钥，应同时保护两把密钥。Android 13 及以上安装新签名后，旧签名没有回滚权限，不能指望用原调试包覆盖回退。建议在独立模拟器调试，覆盖升级前请确认个人记录。词库导出不包含收藏和查词记录，请勿卸载后再装。
 
 ## 维护者本地构建
 
@@ -17,14 +17,26 @@ v1.2.0 的 APK 由 Android Debug 证书签名。后续本地 Release 构建使�
 python3 tools/build_signed_release.py
 ```
 
-脚本构建两个非调试 Release APK，从 macOS 钥匙串读取密码并经标准输入交给 apksigner。签名后，脚本核对两套证书指纹、v2 包的 SHA-256 和词库引用，逐个比对全量 APK 与独立语音包中的录音，并检查轻量版不含录音。混入旧版 MP3 库、重复内嵌语音包或缺少录音都会中止构建。
+发布前在 `app/build.gradle` 核对 versionName，将 versionCode 提高到上次发布值以上。确认数据分发授权并测试覆盖升级。缺少成品语音包时请按[构建说明](building.md)下载，脚本不会现场转码。
 
-全部检查通过后，脚本在 `release/signed-local/` 下生成四个发布附件，分别为 `toli-full.apk`、`toli-lite.apk`、`toli-voice-v2.zip` 和覆盖前三个文件的 `SHA256SUMS`。脚本不会改版本或上传文件，缺少预制包时全量构建将调用本地编码工具。正式发新版前同步更新两个版本的 versionName，使用高于上次发布的 versionCode，核实分发授权并测试覆盖升级。
+脚本先运行仓库检查、成品库校验、单元测试和资源大小检查，再构建两个 Release APK。密码从 macOS 钥匙串读取，经标准输入交给 apksigner。生成后核对应用 ID、版本、两套证书指纹、内置数据库摘要和导入兼容表。轻量库与全量库逐行比对词目和搜索值。全量 APK 逐个比对 v2 包内录音，轻量 APK 必须不含录音。
 
-独立核验可使用以下命令。SHA256SUMS 校验文件内容，apksigner 输出用于比对上表中的证书指纹。
+每次准备发布都会在 `release/prepared/` 下生成独立的版本目录。检查未通过时不保留半套附件。脚本不改 Git、标签或远端发布。
+
+1. 核对 `README-stats.md` 中的中英文统计，更新两份 README。把 `RELEASE.md` 补上本次改动和升级说明，保存到 `docs/releases/` 下以标签命名的 Markdown 文件，核对构建指南中的下载地址。
+2. 确认提交与本次构建的源码、清单一致。发布到 GitHub 时使用同一标签和说明正文，只上传 `assets/` 内的五个文件。两个 APK、`toli-voice-v2.zip` 和 `dictionary.db` 都列入 `SHA256SUMS`。
+3. 在同一版本的源码目录核验。将下方路径换成脚本输出的附件目录。第一条检查完全离线，第二条还需本地 Git 标签和 GitHub CLI，读取远端标签、发布状态、说明正文及五个附件的大小和 SHA-256。GitHub 未提供摘要时会报错。
 
 ```sh
-cd release/signed-local
+assets=/path/to/assets
+python3 -B tools/build_signed_release.py --verify-dir "$assets"
+python3 -B tools/build_signed_release.py --verify-dir "$assets" --published
+```
+
+也可独立核对校验清单和证书指纹。
+
+```sh
+cd "$assets"
 shasum -a 256 -c SHA256SUMS
 for apk in toli-full.apk toli-lite.apk; do
   "${ANDROID_HOME:-$HOME/Library/Android/sdk}/build-tools/36.0.0/apksigner" verify --print-certs "$apk"

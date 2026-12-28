@@ -50,7 +50,6 @@ if (lite) {
 } else {
     tasks.register('stageFullAssets', Exec) {
         dependsOn 'verifyOfflineData'
-        mustRunAfter 'buildVoicePackV2'
         workingDir rootProject.projectDir
         commandLine 'python3', 'tools/build_full_assets.py'
         def pack = System.getenv('TOLI_VOICE_V2') ?: 'app/build/outputs/voice/toli-voice-v2.zip'
@@ -62,16 +61,4 @@ if (lite) {
         outputs.dir(file('build/full-assets'))
     }
     tasks.named('preBuild').configure { dependsOn 'stageFullAssets' }
-}
-
-tasks.register('buildVoicePack', Exec) {
-    dependsOn 'verifyOfflineData'
-    workingDir rootProject.projectDir
-    commandLine 'python3', 'tools/build_voice_pack.py'
-}
-
-tasks.register('buildVoicePackV2', Exec) {
-    dependsOn 'verifyOfflineData'
-    workingDir rootProject.projectDir
-    commandLine 'python3', 'tools/build_voice_v2.py', '--ffmpeg', System.getenv('FFMPEG') ?: 'ffmpeg'
 }

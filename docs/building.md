@@ -7,7 +7,14 @@
 - **JDK 21**（Gradle 8.14；Android `sourceCompatibility` / `targetCompatibility` 为 Java 17）
 - **Android SDK Platform 35**（`compileSdk 35`、`targetSdk 34`、`minSdk 26`）
 - **Python 3.9+**（校验成品词库与打包资源）
-- 如需自行从原始 MP3 重编码 `toli-voice-v2.zip`：另需 `FFmpeg`（含 `libopus`）及 `pip install -r tools/requirements-voice.txt`；若使用已发布校验过的 `toli-voice-v2.zip` 则无需编码依赖
+- 全量版另需下载与清单匹配的 v2 语音包。两个版本的构建均只用 Python 标准库。
+
+仅检查源码时，解压后在项目根目录运行以下两条命令即可，无需下载数据库或语音包。
+
+```sh
+python3 -B tools/preflight_repo.py
+python3 -B -m unittest discover -s tools
+```
 
 ## 1. 恢复成品词库
 
@@ -52,19 +59,23 @@ Gradle 在打包前运行 `verifyOfflineData`。两种版本共享成品库，�
 
 ## 3. 本地校验与测试
 
-Python 资源规范与数据库测试：
+恢复成品库后，再校验资源大小、读取限制和真实词库。
 
 ```sh
 python3 -B tools/check_asset_limits.py --all --verify-java
-python3 -B tools/preflight_repo.py
-python3 -B -m unittest discover -s tools -p 'test_*.py'
+python3 -B tools/restore_data.py --check
 ```
+
+提交前可单独运行 `python3 -B tools/preflight_repo.py --staged` 检查暂存内容。它会检查误加入的录音、发布产物、内部文档、私钥文件和 Markdown 本地链接。已有自定义 Git 钩子时可把这条命令纳入原流程。若没有自定义钩子，可在本仓运行 `git config --local core.hooksPath .githooks`，让每次提交自动执行检查。
 
 Android 模拟器回归测试（请连接独立测试模拟器并设置 `ANDROID_SERIAL`）：
 
 ```sh
+export ANDROID_SERIAL=emulator-5554
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-ANDROID_SERIAL=emulator-5554 bash tools/android_checks.sh
+bash tools/android_checks.sh
 ```
+
+单独检查导航时运行 `bash tools/android_checks.sh navigationOnly`。测试覆盖从设置返回时保留搜索状态，以及从详情返回时恢复查询内容和列表滚动位置。
