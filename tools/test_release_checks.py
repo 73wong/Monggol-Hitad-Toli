@@ -60,6 +60,32 @@ class ReleaseTest(unittest.TestCase):
         for name in checks.UPLOAD:
             self.assertIn('/v1.7.0/' + name, text)
 
+    def test_sync_readme_stats_uses_database_counts_and_release_version(self):
+        root = self.assets.parent / 'repo'
+        root.mkdir()
+        markers = ('<!-- BEGIN GENERATED DICTIONARY COVERAGE -->\nold\n'
+                   '<!-- END GENERATED DICTIONARY COVERAGE -->\n')
+        (root / 'README.md').write_text('before\n' + markers + 'after\n')
+        (root / 'README_EN.md').write_text('before\n' + markers + 'after\n')
+        lite = root / 'lite.apk'
+        full = root / 'full.apk'
+        lite.write_bytes(b'lite')
+        full.write_bytes(b'full apk')
+
+        checks.sync_readme_stats(
+            root, dict(total=4, cyrillic=3, ipa=2, audio=1), '2.0.0', lite, full)
+
+        zh = (root / 'README.md').read_text()
+        en = (root / 'README_EN.md').read_text()
+        self.assertIn('到 v2.0.0，词典收了 **4** 条', zh)
+        self.assertIn('**3** 条有西里尔蒙古文对应', zh)
+        self.assertIn('## Dictionary coverage in v2.0.0', en)
+        self.assertIn('| Cyrillic coverage | 75.00% |', en)
+        self.assertIn('| Entries with IPA transcriptions | 2 (50.00%) |', en)
+        self.assertIn('| Lite APK size | 0.0 MB |', en)
+        self.assertIn('after\n', zh)
+        self.assertIn('after\n', en)
+
     def test_published_metadata_must_match_including_sums(self):
         release = dict(tag_name='v1', draft=False, prerelease=False, body='a\r\nb',
                        assets=[dict(name=p.name, state='uploaded', size=p.stat().st_size,
