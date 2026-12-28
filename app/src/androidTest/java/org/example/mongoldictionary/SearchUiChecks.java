@@ -130,6 +130,8 @@ final class SearchUiChecks {
                 check(desc(a.root,"返回") instanceof ImageButton && shownText(a.root,"返回")==null,
                         "Settings back control must be an accessible icon");
                 check(text(a.root,"设置").getParent()==desc(a.root,"返回").getParent(),"Settings title must share the back bar");
+                check((text(a.root,"设置").getGravity() & Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK)==Gravity.START,
+                        "Settings title should be next to the back button");
                 check(text(a.root,"数据来源与致谢")!=null && text(a.root,"GitHub 项目")!=null,"Missing project credits");
                 check(text(a.root,"《蒙汉词典》· 第三版")==null,"Do not expand sources on the settings page");
                 Dialog credits=a.settings.sources();

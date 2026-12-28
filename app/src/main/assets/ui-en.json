@@ -124,5 +124,21 @@
   "点击更换": "Tap to replace",
   "正在校验并安装语音包…": "Verifying and installing voice pack…",
   "语音包校验失败，请选择完整且版本匹配的语音包。": "Voice pack verification failed. Choose the complete, compatible voice pack.",
-  "离线语音包已安装": "Offline voice pack installed"
+  "离线语音包已安装": "Offline voice pack installed",
+  "收藏管理": "Manage favorites",
+  "导入收藏": "Import favorites",
+  "导出全部收藏": "Export all favorites",
+  "分享全部收藏": "Share all favorites",
+  "无法打开系统文件或分享菜单": "Cannot open the system file picker or share sheet",
+  "正在检查收藏…": "Checking favorites…",
+  "无法导入，请选择 Toli 导出的收藏 CSV 文件。": "Choose a favorites CSV file exported from Toli.",
+  "无法保存收藏文件，请检查存储位置和空间。": "Could not save favorites. Check the destination and available space.",
+  "收藏已导出": "Favorites exported",
+  "新增收藏": "New",
+  "已有或重复": "Duplicates",
+  "未匹配": "Unmatched",
+  "保留现有收藏，不修改词库。": "Your current favorites and dictionary entries will be kept.",
+  "未匹配项将跳过。自建词条请先导入原词库。": "Unmatched entries will be skipped. Import any custom dictionary entries first.",
+  "没有新增收藏": "No new favorites",
+  "收藏已合并": "Favorites merged"
 }

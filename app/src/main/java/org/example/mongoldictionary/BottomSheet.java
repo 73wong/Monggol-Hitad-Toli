@@ -75,7 +75,7 @@ final class BottomSheet {
         w.getDecorView().setPadding(0, 0, 0, 0);
     }
 
-    private TextView label(String text, int size) {
+    TextView label(String text, int size) {
         TextView view = new TextView(owner);
         view.setText(text);
         view.setTextSize(size);

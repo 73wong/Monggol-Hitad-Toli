@@ -14,9 +14,11 @@ public final class OfflineChecks {
    for(JSONObject row:rows){
     if(SearchRules.matches(row,"mand",2,0,false,false))mand++;
     if(SearchRules.matches(row,"mend",2,0,false,false))mend++;
-    if(!row.optString("audio_file").isEmpty()){ImportChecks.require(store.hasAudio(row),"missing bundled recording");audio++;if("kereg".equals(row.optString("transliteration")))sample=row;}
+    if(!ReferenceDefinitions.audioFile(row).isEmpty()){ImportChecks.require(store.hasAudio(row),"missing bundled recording");audio++;if("kereg".equals(row.optString("transliteration")))sample=row;}
    }
-   ImportChecks.require(audio==25910&&mand==14&&mend==11,"prefix search missing entries");
+   ImportChecks.require(audio==25916,"Expected 25916 playable entries including references, got "+audio);
+   ImportChecks.require(((IndexedDictionary)rows).countAudio()==audio,"Settings and playable entries disagree");
+   ImportChecks.require(mand==15&&mend==11,"Unexpected prefix counts: mand="+mand+", mend="+mend);
    ImportChecks.require(!new File(dir,"audio").exists(),"audio inventory must not copy files");
    ImportChecks.require(sample != null && !store.voice.installed(), "Expected standalone full install");
    // Even an old cached MP3 must not shadow the new bundled Opus.

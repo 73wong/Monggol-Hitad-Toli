@@ -36,6 +36,8 @@ final class ImportCompatibility {
         return DictionaryStore.hex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     }
 
+    String currentId(String id) { return aliases.optString(id, id); }
+
     void migrateFavorites(Set<String> ids) throws Exception {
         for (String id : new ArrayList<>(ids)) {
             String target = id.indexOf('\u0001') >= 0 ? favorites.optString(hash(id)) : aliases.optString(id);

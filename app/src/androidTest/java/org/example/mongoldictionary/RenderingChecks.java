@@ -40,8 +40,9 @@ public class RenderingChecks extends LocalImport {
                 return;
             }
             if (transfersOnly) {
+                FavoriteChecks.run(this);
                 ImportChecks.run(getTargetContext());
-                result.putString("stream", "PASS: dictionary ZIP export, legacy preview, audio round trip and invalid packages\n");
+                result.putString("stream", "PASS: favorites CSV, sharing, merge, dictionary ZIP export, legacy preview, audio round trip and invalid packages\n");
                 finish(Activity.RESULT_OK, result);
                 return;
             }

@@ -9,14 +9,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import java.io.File;
-import java.text.NumberFormat;
 import java.util.List;
-import java.util.Locale;
 import org.json.JSONObject;
 
 final class SettingsScreen extends DictionaryScreen {
     private static final String PROJECT = "https://github.com/73wong/mongolian-chinese-dictionary";
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Object FAVORITES_COUNT = new Object();
     int audioCount = -1;
 
     SettingsScreen(MainActivity host) { super(host); }
@@ -68,15 +67,21 @@ final class SettingsScreen extends DictionaryScreen {
         return row;
     }
 
-    private void setting(LinearLayout card, String name, String value, Runnable action) {
+    private TextView setting(LinearLayout card, String name, String value, Runnable action) {
         LinearLayout line = row(card, action, false);
         line.addView(label(name, 16, UiTheme.colors(host).INK), 0, new LinearLayout.LayoutParams(0, -2, 1));
-        if (value == null) return;
+        if (value == null) return null;
         TextView detail = label(value, 14, UiTheme.colors(host).INK_SECONDARY);
         detail.setGravity(Gravity.END);
         detail.setMaxWidth(dp(134));
         detail.setPaddingRelative(dp(8), 0, 0, 0);
         line.addView(detail, 1);
+        return detail;
+    }
+
+    void refreshFavorites() {
+        TextView count = host.root.findViewWithTag(FAVORITES_COUNT);
+        if (count != null) count.setText(number(host.favorites.size()));
     }
 
     private void description(LinearLayout card, String title, String note, String url) {
@@ -103,15 +108,17 @@ final class SettingsScreen extends DictionaryScreen {
 
     void show() {
         UiTheme.Palette colors = UiTheme.colors(host);
-        FrameLayout bar = new FrameLayout(host);
+        LinearLayout bar = new LinearLayout(host);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setMinimumHeight(dp(50));
+        ImageButton back = UiTheme.backButton(host, tr("返回"), host::closeSettings);
+        back.setPaddingRelative(0, 0, dp(16), 0);
+        bar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
         TextView title = label(tr("设置"), 19, colors.INK);
         title.setTypeface(MEDIUM);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(dp(72), dp(8), dp(72), dp(8));
-        bar.addView(title, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
-        ImageButton back = UiTheme.backButton(host, tr("返回"), host::closeSettings);
-        bar.addView(back, new FrameLayout.LayoutParams(dp(72), dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
+        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        title.setPadding(0, dp(8), 0, dp(8));
+        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         host.root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(host);
@@ -131,6 +138,8 @@ final class SettingsScreen extends DictionaryScreen {
 
         LinearLayout data = header(content, tr("数据管理"), null);
         inventory(data);
+        setting(data, tr("收藏管理"), number(host.favorites.size()), host.favoriteTransfers::menu)
+                .setTag(FAVORITES_COUNT);
         setting(data, tr("词库导入与导出"), null, host.transfers::packages);
         if (BuildConfig.LITE) {
             int version = host.store.voice.version();
@@ -142,33 +151,10 @@ final class SettingsScreen extends DictionaryScreen {
         description(about, tr("GitHub 项目"), "73wong / mongolian-chinese-dictionary", PROJECT);
     }
 
-    private TextView metric(LinearLayout parent, String name, int count) {
-        LinearLayout column = new LinearLayout(host);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView value = label(count < 0 ? "…" : number(count), 24, UiTheme.colors(host).INK);
-        value.setTypeface(MEDIUM);
-        value.setFontFeatureSettings("tnum");
-        value.setGravity(Gravity.CENTER);
-        column.addView(value);
-        TextView caption = label(name, 13, UiTheme.colors(host).INK_SECONDARY);
-        caption.setGravity(Gravity.CENTER);
-        column.addView(caption);
-        parent.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
-        return value;
-    }
-
-    private static String number(int n) {
-        return NumberFormat.getIntegerInstance(Locale.US).format(n);
-    }
-
     private void inventory(LinearLayout data) {
         LinearLayout counts = row(data, null, false);
         counts.setPadding(0, dp(16), 0, dp(16));
         metric(counts, tr("全部词条"), host.entries.size());
-        View divider = new View(host);
-        divider.setBackgroundColor(UiTheme.colors(host).HAIRLINE);
-        counts.addView(divider, new LinearLayout.LayoutParams(dp(1), dp(32)));
         TextView audioLabel = metric(counts, tr("有声词条"), audioCount);
         if (audioCount < 0) {
             List<JSONObject> snapshot = host.entries;

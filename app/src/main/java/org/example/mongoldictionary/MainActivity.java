@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
     final SettingsScreen settings = new SettingsScreen(this);
     final EntryAudio audio = new EntryAudio(this);
     final DictionaryTransfers transfers = new DictionaryTransfers(this);
+    final FavoriteTransfers favoriteTransfers = new FavoriteTransfers(this);
     boolean details, settingsOpen;
     String detailId;
     LinearLayout root;
@@ -133,9 +134,13 @@ public class MainActivity extends Activity {
                         favorites.addAll(startupFavorites);
                         MainActivity.this.loaded = true;
                         if (results.startupMenu != null) results.startupMenu.setEnabled(true);
-                        if (restoreSettings || "settings".equals(getIntent().getStringExtra("destination"))) settingsPage();
-                        else if (restoredEntry != null) detailScreen.detail(restoredEntry);
-                        else results.refresh();
+                        boolean showSettings = restoreSettings || "settings".equals(getIntent().getStringExtra("destination"));
+                        if (!showSettings && restoredEntry != null) detailScreen.detail(restoredEntry);
+                        else {
+                            results.refresh();
+                            if (showSettings) settingsPage();
+                        }
+                        favoriteTransfers.onLoaded();
                     } catch (Exception e) { loadError(); }
                 });
             } catch (Exception e) { runOnUiThread(() -> loadError()); }
@@ -203,7 +208,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
         super.onActivityResult(request, result, data);
-        transfers.accept(request, result, data);
+        if (!favoriteTransfers.accept(request, result, data)) transfers.accept(request, result, data);
     }
 
     @Override protected void onDestroy() {

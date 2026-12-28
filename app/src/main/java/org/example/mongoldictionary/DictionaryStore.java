@@ -282,14 +282,55 @@ public final class DictionaryStore {
     }
     static void appendRow(StringBuilder out,List<String> fields){for(int i=0;i<fields.size();i++){if(i>0)out.append(',');out.append('"').append(fields.get(i).replace("\"","\"\"")).append('"');}out.append("\r\n");}
     static List<List<String>> parseCsv(String text) throws IOException {
-        if(text.startsWith("\ufeff"))text=text.substring(1);List<List<String>> rows=new ArrayList<>();List<String> row=new ArrayList<>();StringBuilder cell=new StringBuilder();boolean quoted=false,closed=false;
-        for(int i=0;i<text.length();i++) {
-            char c=text.charAt(i);
-            if(quoted){if(c=='"'){if(i+1<text.length()&&text.charAt(i+1)=='"'){cell.append('"');i++;}else{quoted=false;closed=true;}}else cell.append(c);continue;}
-            if(c==','||c=='\n'||c=='\r'){row.add(cell.toString());cell.setLength(0);closed=false;if(c!=','){rows.add(row);row=new ArrayList<>();if(c=='\r'&&i+1<text.length()&&text.charAt(i+1)=='\n')i++;}continue;}
-            if(closed)throw new IOException("CSV 引号后存在多余字符");
-            if(c=='"'){if(cell.length()!=0)throw new IOException("CSV 引号格式错误");quoted=true;}else cell.append(c);
+        List<List<String>> rows = new ArrayList<>();
+        readCsv(new StringReader(text), Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, rows::add);
+        return rows;
+    }
+
+    interface CsvRow { void accept(List<String> fields) throws IOException; }
+
+    // Process one record at a time, including quoted newlines and escaped quotes.
+    static void readCsv(Reader reader, int columns, int maxChars, int maxRecord, CsvRow consume) throws IOException {
+        List<String> row = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean quoted = false, closed = false, cr = false;
+        int remaining = maxRecord;
+        int code = reader.read();
+        if (code == '\ufeff') code = reader.read();
+        for (; code >= 0; code = reader.read()) {
+            char c = (char)code;
+            if (--maxChars < 0) throw new IOException("文件过大");
+            boolean skip = cr && c == '\n';
+            cr = false;
+            if (skip) continue;
+            if (--remaining < 0) throw new IOException("CSV 行过长");
+            if (quoted) {
+                if (c == '"') { quoted = false; closed = true; }
+                else cell.append(c);
+                continue;
+            }
+            if (c == ',' || c == '\r' || c == '\n') {
+                row.add(cell.toString());
+                cell.setLength(0);
+                closed = false;
+                if (c != ',') {
+                    consume.accept(row);
+                    row = new ArrayList<>();
+                    remaining = maxRecord;
+                    cr = c == '\r';
+                } else if (row.size() >= columns) throw new IOException("CSV 列数过多");
+            } else if (c == '"') {
+                if (closed) cell.append('"');
+                else if (cell.length() != 0) throw new IOException("CSV 引号格式错误");
+                closed = false;
+                quoted = true;
+            } else if (closed) throw new IOException("CSV 引号后存在多余字符");
+            else cell.append(c);
         }
-        if(quoted)throw new IOException("CSV 引号未闭合");if(cell.length()>0||closed||!row.isEmpty()){row.add(cell.toString());rows.add(row);}return rows;
+        if (quoted) throw new IOException("CSV 引号未闭合");
+        if (cell.length() > 0 || closed || !row.isEmpty()) {
+            row.add(cell.toString());
+            consume.accept(row);
+        }
     }
 }

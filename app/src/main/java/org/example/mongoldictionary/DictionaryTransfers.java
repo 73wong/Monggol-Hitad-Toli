@@ -41,7 +41,7 @@ final class DictionaryTransfers extends DictionaryScreen {
         progress = null;
     }
 
-    private void background(String title, Work work) {
+    void background(String title, Work work) {
         progress = BottomSheet.progress(host, title);
         new Thread(() -> {
             try {

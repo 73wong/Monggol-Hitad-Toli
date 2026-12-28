@@ -1,7 +1,10 @@
 package org.example.mongoldictionary;
 
 import android.widget.*;
-import java.io.*;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import java.text.NumberFormat;
 import java.util.*;
 import org.json.*;
 
@@ -15,4 +18,35 @@ abstract class DictionaryScreen {
     String tr(String text) { return UiText.get(host, text); }
     String field(JSONObject e, String name) { return host.field(e, name); }
     String key(JSONObject e) { return host.key(e); }
+
+    TextView metric(LinearLayout parent, String name, int count) {
+        if (parent.getChildCount() > 0) {
+            View divider = new View(host);
+            divider.setBackgroundColor(UiTheme.colors(host).HAIRLINE);
+            parent.addView(divider, new LinearLayout.LayoutParams(dp(1), dp(32)));
+        }
+        LinearLayout column = new LinearLayout(host);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView value = new TextView(host);
+        value.setText(count < 0 ? "…" : number(count));
+        value.setTextSize(24);
+        value.setTextColor(UiTheme.colors(host).INK);
+        value.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        value.setFontFeatureSettings("tnum");
+        value.setGravity(Gravity.CENTER);
+        column.addView(value);
+        TextView caption = new TextView(host);
+        caption.setText(name);
+        caption.setTextSize(13);
+        caption.setTextColor(UiTheme.colors(host).INK_SECONDARY);
+        caption.setGravity(Gravity.CENTER);
+        column.addView(caption);
+        parent.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
+        return value;
+    }
+
+    static String number(int n) {
+        return NumberFormat.getIntegerInstance(Locale.US).format(n);
+    }
 }

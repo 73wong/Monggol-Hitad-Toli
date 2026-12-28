@@ -106,9 +106,28 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
         }catch(org.json.JSONException e){throw new IllegalStateException(e);}
     }
 
+    // The index narrows candidates. Never fold script controls or case for the final match.
+    String uniqueFavoriteId(String head, String latin) {
+        String found = null;
+        try (Cursor c = db.rawQuery("SELECT DISTINCT pos FROM search_values WHERE field=1 AND n=?",
+                new String[]{SearchRules.prepare(head, false)})) {
+            while (c.moveToNext()) {
+                JSONObject row = get(c.getInt(0));
+                if (!head.equals(row.optString("mongolian")) || !latin.equals(row.optString("transliteration"))) continue;
+                if (found != null) return null;
+                found = row.optString("id");
+            }
+        }
+        return found;
+    }
+
     int countAudio(){
-        try(Cursor c=db.rawQuery("SELECT count(*) FROM entries WHERE payload LIKE '%\"audio_file\":\"_%' AND payload NOT LIKE '%\"audio_file\":\"\"%'",null)){
-            return c.moveToFirst()?c.getInt(0):0;
+        String sql = "SELECT count(*) FROM entries WHERE " +
+                "(instr(payload, '\"audio_file\":\"') > 0 AND instr(payload, '\"audio_file\":\"\"') = 0) OR " +
+                "(instr(payload, '\"resolved_audio_file\":\"') > 0 AND instr(payload, '\"resolved_audio_file\":\"\"') = 0)";
+        try (Cursor c = db.rawQuery(sql, null)) {
+            c.moveToFirst();
+            return c.getInt(0);
         }
     }
 

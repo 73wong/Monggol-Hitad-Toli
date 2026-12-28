@@ -891,6 +891,11 @@ final class HomeScreen extends DictionaryScreen {
         list.setSelectionFromTop(resultPosition, resultTop);
     }
 
+    void refreshFavorites() {
+        rememberScroll();
+        refresh();
+    }
+
     void refresh() { refresh(false); }
 
     private void refresh(boolean append) {
