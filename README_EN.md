@@ -24,6 +24,7 @@ Full includes all recordings. Lite users who already imported the v2 voice pack 
 
 ---
 
+<!-- BEGIN GENERATED DICTIONARY COVERAGE -->
 ## Dictionary coverage in v1.7.0
 
 IPA and audio counts include pronunciations available through cross-references.
@@ -37,6 +38,7 @@ IPA and audio counts include pronunciations available through cross-references.
 | Entries with voice recordings | 25,916 |
 | Lite APK size | 18.5 MB |
 | Full APK size | 252.6 MB |
+<!-- END GENERATED DICTIONARY COVERAGE -->
 
 ---
 

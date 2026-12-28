@@ -76,6 +76,9 @@ def prepare_assets(directory, voice, info):
     (directory / 'SHA256SUMS').write_text(checks.checksums(directory), encoding='ascii')
     recordings = verify_assets(directory, info, fresh=True)
     checks.drafts(directory, info, recordings)
+    checks.sync_readme_stats(
+        ROOT, checks.coverage(directory / 'dictionary.db'), info[2],
+        directory / 'toli-lite.apk', directory / 'toli-full.apk')
 
 
 def sign(unsigned, signed):

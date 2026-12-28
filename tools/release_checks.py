@@ -111,6 +111,48 @@ def drafts(directory, info, recordings):
         (directory.parent / filename).write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
+def sync_readme_stats(root, counts, version, lite_apk, full_apk):
+    begin = '<!-- BEGIN GENERATED DICTIONARY COVERAGE -->'
+    end = '<!-- END GENERATED DICTIONARY COVERAGE -->'
+
+    def updated_block(path, content):
+        text = path.read_text(encoding='utf-8')
+        if text.count(begin) != 1 or text.count(end) != 1:
+            raise ValueError(f'Expected one generated coverage block in {path}')
+        start = text.index(begin)
+        finish = text.index(end)
+        if finish < start:
+            raise ValueError(f'Invalid generated coverage block in {path}')
+        return text[:start] + begin + '\n' + content + '\n' + text[finish:]
+
+    total = counts['total']
+    cyrillic = counts['cyrillic']
+    ipa = counts['ipa']
+    audio = counts['audio']
+    zh = (f'到 v{version}，词典收了 **{total:,}** 条，其中 **{cyrillic:,}** 条有西里尔蒙古文对应，'
+          f'**{ipa:,}** 条能查到国际音标，**{audio:,}** 条能听到真人读音。'
+          '后两项算上了通过“参见”能找到读音的词条。')
+    en = '\n'.join([
+        f'## Dictionary coverage in v{version}',
+        '',
+        'IPA and audio counts include pronunciations available through cross-references.',
+        '',
+        '| Measure | Value |',
+        '|---|---:|',
+        f'| Total dictionary entries (deduplicated) | {total:,} |',
+        f'| Entries with Cyrillic spellings | {cyrillic:,} |',
+        f'| Cyrillic coverage | {cyrillic / total:.2%} |',
+        f'| Entries with IPA transcriptions | {ipa:,} ({ipa / total:.2%}) |',
+        f'| Entries with voice recordings | {audio:,} |',
+        f'| Lite APK size | {lite_apk.stat().st_size / 1e6:.1f} MB |',
+        f'| Full APK size | {full_apk.stat().st_size / 1e6:.1f} MB |',
+    ])
+    readmes = [(root / 'README.md', zh), (root / 'README_EN.md', en)]
+    updated = [(path, updated_block(path, content)) for path, content in readmes]
+    for path, text in updated:
+        path.write_text(text, encoding='utf-8')
+
+
 def check_remote(directory, tag, release, body):
     if release['tag_name'] != tag or release['draft'] or release['prerelease']:
         raise ValueError('Expected a published stable release ' + tag)
