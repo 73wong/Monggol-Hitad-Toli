@@ -42,6 +42,7 @@ final class SearchFilterSheet {
 
     private final Activity owner;
     private final Changed changed;
+    private final Runnable onDismiss;
     final LinearLayout root;
     private final SegmentedSliderBar scopeBar, matchBar;
     private final TextView translitSegLabel, fuzzyLabel;
@@ -50,20 +51,23 @@ final class SearchFilterSheet {
     private int scope, mode;
     private boolean fuzzy;
 
-    static SearchFilterSheet createInline(Activity a, int s, int m, boolean f, Changed listener) {
-        return new SearchFilterSheet(a, s, m, f, listener);
+    static SearchFilterSheet createInline(Activity a, int s, int m, boolean f, Changed listener, Runnable dismissListener) {
+        return new SearchFilterSheet(a, s, m, f, listener, dismissListener);
     }
 
-    private SearchFilterSheet(Activity a, int s, int m, boolean f, Changed listener) {
+    private SearchFilterSheet(Activity a, int s, int m, boolean f, Changed listener, Runnable dismissListener) {
         owner = a;
         scope = s;
         mode = scope == 0 ? 3 : (m < 0 || m > 3 ? 3 : m);
         fuzzy = f;
         changed = listener;
+        onDismiss = dismissListener;
 
-        root = new LinearLayout(owner);
+        root = new SwipeUpDismissLayout(owner, () -> {
+            if (onDismiss != null) onDismiss.run();
+        });
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(12), dp(12), dp(10));
+        root.setPadding(dp(12), dp(12), dp(12), dp(4));
         root.setBackground(UiTheme.cardStroke(owner, UiTheme.colors(owner).SURFACE, UiTheme.colors(owner).BORDER, 0.75f, UiTheme.RADIUS_CARD));
         root.setElevation(UiTheme.dpFloat(owner, 2f));
         root.setClipToOutline(true);
@@ -146,6 +150,25 @@ final class SearchFilterSheet {
 
         trSection = trWrap;
         root.addView(trWrap, new LinearLayout.LayoutParams(-1, -2));
+
+        // 4. Subtle thumb-reachable bottom grabber handle (tap or swipe up to collapse)
+        FrameLayout handleArea = new FrameLayout(owner);
+        handleArea.setMinimumHeight(dp(18));
+        handleArea.setPadding(0, dp(7), 0, dp(5));
+        handleArea.setClickable(true);
+        handleArea.setFocusable(true);
+        handleArea.setContentDescription(tr("收起筛选"));
+        handleArea.setOnClickListener(v -> {
+            hapticToggle(v, false);
+            if (onDismiss != null) onDismiss.run();
+        });
+        View handlePill = new View(owner);
+        handlePill.setBackground(UiTheme.rounded(owner, UiTheme.colors(owner).BORDER, 2));
+        handlePill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams hpLp = new FrameLayout.LayoutParams(dp(30), dp(3));
+        hpLp.gravity = Gravity.CENTER;
+        handleArea.addView(handlePill, hpLp);
+        root.addView(handleArea, new LinearLayout.LayoutParams(-1, -2));
 
         sync(scope, mode, fuzzy, false);
     }
@@ -238,6 +261,95 @@ final class SearchFilterSheet {
     private static int segmentToScope(int idx) { return idx == 1 ? 1 : idx == 2 ? 2 : idx == 3 ? 3 : 0; }
     private static int modeToSegment(int m) { return m == 0 ? 1 : m == 1 ? 2 : m == 2 ? 3 : 0; }
     private static int segmentToMode(int idx) { return idx == 1 ? 0 : idx == 2 ? 1 : idx == 3 ? 2 : 3; }
+
+    /** Allows gentle vertical swipe-up to dismiss without interfering with horizontal slider scrubbing. */
+    private static final class SwipeUpDismissLayout extends LinearLayout {
+        private final Runnable dismiss;
+        private final int touchSlop;
+        private final float dismissThresholdPx, minFlingUpPx;
+        private float downX, downY;
+        private boolean swipingUp;
+        private VelocityTracker vt;
+
+        SwipeUpDismissLayout(Context context, Runnable dismissAction) {
+            super(context);
+            this.dismiss = dismissAction;
+            float d = context.getResources().getDisplayMetrics().density;
+            this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+            this.dismissThresholdPx = 28f * d;
+            this.minFlingUpPx = 500f * d;
+        }
+
+        private void recycleVt() {
+            if (vt != null) { vt.recycle(); vt = null; }
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = ev.getRawX();
+                    downY = ev.getRawY();
+                    swipingUp = false;
+                    recycleVt();
+                    vt = VelocityTracker.obtain();
+                    vt.addMovement(ev);
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    if (vt != null) vt.addMovement(ev);
+                    float dx = ev.getRawX() - downX;
+                    float dy = ev.getRawY() - downY;
+                    if (dy < -touchSlop && Math.abs(dy) > Math.abs(dx) * 1.35f) {
+                        swipingUp = true;
+                        return true;
+                    }
+                    return false;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    swipingUp = false;
+                    recycleVt();
+                    return false;
+            }
+            return false;
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent ev) {
+            if (!swipingUp) return super.onTouchEvent(ev);
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    if (vt != null) vt.addMovement(ev);
+                    float dy = Math.min(0f, ev.getRawY() - downY);
+                    setTranslationY(dy * 0.35f);
+                    setAlpha(Math.max(0.65f, 1f + dy / (dismissThresholdPx * 5f)));
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    float upDy = ev.getRawY() - downY;
+                    float vy = 0f;
+                    if (vt != null) {
+                        vt.addMovement(ev);
+                        vt.computeCurrentVelocity(1000);
+                        vy = vt.getYVelocity();
+                    }
+                    recycleVt();
+                    swipingUp = false;
+                    if (upDy <= -dismissThresholdPx || vy <= -minFlingUpPx) {
+                        setTranslationY(0f);
+                        setAlpha(1f);
+                        hapticToggle(this, false);
+                        dismiss.run();
+                    } else {
+                        animate().translationY(0f).alpha(1f).setDuration(120)
+                            .setInterpolator(new DecelerateInterpolator(2f)).start();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    recycleVt();
+                    swipingUp = false;
+                    animate().translationY(0f).alpha(1f).setDuration(120).start();
+                    return true;
+            }
+            return true;
+        }
+    }
 
     /** Single-column vertical Traditional Mongolian word drawn rotated 90 degrees clockwise. */
     static final class VerticalWordView extends View {

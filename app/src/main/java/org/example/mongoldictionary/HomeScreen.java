@@ -38,6 +38,12 @@ final class HomeScreen extends DictionaryScreen {
 
     boolean isDrawerOpen() { return drawerOpen; }
     void closeDrawer() { if (drawerOpen) toggleDrawer(false); }
+    void closeDrawerImmediately() {
+        if (!drawerOpen) return;
+        drawerOpen = false;
+        if (filterDrawerHolder != null) filterDrawerHolder.setVisibility(View.GONE);
+        updateQuickFilterBar();
+    }
     boolean isFavoritesOnly() { return onlyFavorites; }
     String currentQuery() { return query; }
     int currentScope() { return scope; }
@@ -65,6 +71,7 @@ final class HomeScreen extends DictionaryScreen {
 
     void exitSearch() {
         host.hideKeyboard();
+        closeDrawerImmediately();
         searching = false;
         query = "";
         resultPosition = resultTop = 0;
@@ -165,6 +172,7 @@ final class HomeScreen extends DictionaryScreen {
         favoritesChip.setClickable(true);
         favoritesChip.setFocusable(true);
         favoritesChip.setOnClickListener(v -> {
+            closeDrawer();
             onlyFavorites = !onlyFavorites;
             SearchFilterSheet.hapticToggle(favoritesChip, onlyFavorites);
             resultPosition = 0;
@@ -282,7 +290,7 @@ final class HomeScreen extends DictionaryScreen {
             scope = field; matchMode = mode; fuzzy = ambiguous;
             saveSearchOptions();
             refresh();
-        });
+        }, this::closeDrawer);
         filterDrawerHolder = filterDrawer.root;
         filterDrawerHolder.setVisibility(drawerOpen ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams fdLp = new LinearLayout.LayoutParams(-1, -2);
@@ -293,6 +301,7 @@ final class HomeScreen extends DictionaryScreen {
         LinearLayout statusRow = new LinearLayout(host);
         statusRow.setGravity(Gravity.CENTER_VERTICAL);
         statusRow.setPadding(dp(2), dp(6), dp(2), dp(6));
+        statusRow.setOnClickListener(v -> closeDrawer());
         host.root.addView(statusRow);
 
         count = new TextView(host);
@@ -317,6 +326,7 @@ final class HomeScreen extends DictionaryScreen {
             scope = 0; matchMode = 3; fuzzy = true;
             saveSearchOptions();
             if (filterDrawer != null) filterDrawer.sync(scope, matchMode, fuzzy, true);
+            closeDrawer();
             refresh();
         });
 
@@ -398,7 +408,12 @@ final class HomeScreen extends DictionaryScreen {
         emptyFavoritesBox.addView(searchAllBtn, saLp);
 
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
-            @Override public void onScrollStateChanged(AbsListView view, int state) {}
+            @Override public void onScrollStateChanged(AbsListView view, int state) {
+                if (state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL) {
+                    closeDrawer();
+                    host.hideKeyboard();
+                }
+            }
 
             @Override public void onScroll(AbsListView view, int first, int shown, int total) {
                 if (view != list || !moreAvailable || shown == 0 || first + shown < total - 6) return;
@@ -413,12 +428,24 @@ final class HomeScreen extends DictionaryScreen {
             }
         });
 
+        list.setOnTouchListener((v, ev) -> {
+            if (drawerOpen && ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                if (list.pointToPosition((int) ev.getX(), (int) ev.getY()) == AdapterView.INVALID_POSITION) {
+                    closeDrawer();
+                    host.hideKeyboard();
+                }
+            }
+            return false;
+        });
+
         list.setOnItemClickListener((parent, view, position, id) -> {
             rememberScroll();
+            closeDrawerImmediately();
             host.hideKeyboard();
             host.detailScreen.detail(visible.get(position));
         });
 
+        search.setOnClickListener(v -> closeDrawer());
         search.setOnFocusChangeListener((v, focus) -> {
             searchBar.setBackground(focus
                 ? UiTheme.cardStroke(host, UiTheme.colors(host).SURFACE, UiTheme.colors(host).BORDER_STRONG, 1.5f, UiTheme.RADIUS_CARD)
@@ -434,7 +461,10 @@ final class HomeScreen extends DictionaryScreen {
             public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
             public void afterTextChanged(Editable e) {}
             public void onTextChanged(CharSequence s, int st, int before, int c) {
-                query = s.toString();
+                String nextQuery = s.toString();
+                boolean changed = !nextQuery.equals(query);
+                query = nextQuery;
+                if (changed && drawerOpen) closeDrawer();
                 clear.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);
                 resultPosition = 0;
                 resultTop = 0;
@@ -442,7 +472,11 @@ final class HomeScreen extends DictionaryScreen {
                 refresh();
             }
         });
-        search.setOnEditorActionListener((v, id, event) -> { host.hideKeyboard(); return true; });
+        search.setOnEditorActionListener((v, id, event) -> {
+            closeDrawer();
+            host.hideKeyboard();
+            return true;
+        });
         refresh();
         list.setSelectionFromTop(resultPosition, resultTop);
     }
@@ -465,9 +499,9 @@ final class HomeScreen extends DictionaryScreen {
             if (host.root.isAttachedToWindow()) {
                 android.transition.TransitionSet tr = new android.transition.TransitionSet()
                     .setOrdering(android.transition.TransitionSet.ORDERING_TOGETHER);
-                tr.addTransition(new android.transition.Fade(android.transition.Fade.OUT).setDuration(100));
-                tr.addTransition(new android.transition.ChangeBounds().setDuration(165));
-                tr.addTransition(new android.transition.Fade(android.transition.Fade.IN).setDuration(135));
+                tr.addTransition(new android.transition.Fade(android.transition.Fade.OUT).setDuration(open ? 100 : 85));
+                tr.addTransition(new android.transition.ChangeBounds().setDuration(open ? 165 : 135));
+                tr.addTransition(new android.transition.Fade(android.transition.Fade.IN).setDuration(open ? 135 : 100));
                 tr.setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f));
                 tr.excludeTarget(filterTrigger, true);
                 tr.excludeChildren(filterTrigger, true);

@@ -91,7 +91,7 @@ final class SearchUiChecks {
     static String run(Instrumentation i)throws Exception{
         SharedPreferences prefs=i.getTargetContext().getSharedPreferences("ui",0);Map<String,?> before=new HashMap<>(prefs.getAll());MainActivity[] host={null};
         try{
-            prefs.edit().putString("language","zh").putString(TransliterationDisplay.PREF_KEY,TransliterationDisplay.STYLE_ALTAIC).putInt("scope",4).putInt("match",1).commit();
+            prefs.edit().putString("language","zh").putString(TransliterationDisplay.PREF_KEY,TransliterationDisplay.STYLE_ALTAIC).putInt("scope",4).putInt("match",1).putBoolean("fuzzyTransliteration",true).commit();
             host[0]=(MainActivity)i.startActivitySync(new Intent(i.getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));MainActivity a=host[0];
             ui(i,()->{View root=(View)field(a,"root");check(desc(root,"ᠮᠣᠩᠭᠣᠯ ᠬᠢᠲᠠᠳ ᠲᠣᠯᠢ")!=null,"Home wordmark must render before dictionary loading");check(text(root,"Monggol Hitad Toli")==null,"Latin masthead title should be removed");check(text(root,"蒙汉词典")==null,"Old loading title still visible");((EditText)field(a.results,"search")).setText("kereg");});
             NavigationChecks.await(i,()->(Boolean)field(a,"loaded"));
@@ -219,11 +219,31 @@ final class SearchUiChecks {
                 clickDesc(a.root,"清除筛选");
                 check((Integer)field(a.results,"scope")==0 && (Integer)field(a.results,"matchMode")==3,"Clear chip did not reset scope/matchMode");
                 check(((View)field(a.results,"filterDot")).getVisibility()==View.GONE && ((View)field(a.results,"activeFilterChip")).getVisibility()==View.GONE,"Clear chip did not hide indicator/chip");
+                check(!a.results.isDrawerOpen(),"Clear chip should auto-collapse drawer");
+
+                // Reopen drawer and verify tapping search box auto-collapses it.
                 clickDesc(a.root,"搜索筛选");
+                check(a.results.isDrawerOpen(),"Drawer did not reopen");
+                ((EditText)field(a.results,"search")).performClick();
+                check(!a.results.isDrawerOpen(),"Tapping search box should auto-collapse drawer");
+
+                // Reopen drawer and verify bottom grabber handle collapses it.
+                clickDesc(a.root,"搜索筛选");
+                check(a.results.isDrawerOpen(),"Drawer did not reopen for grabber test");
+                clickDesc(a.root,"收起筛选");
+                check(!a.results.isDrawerOpen(),"Grabber handle should collapse drawer");
+
+                // Reopen drawer and verify typing auto-collapses it.
+                clickDesc(a.root,"搜索筛选");
+                check(a.results.isDrawerOpen(),"Drawer did not reopen for typing test");
                 ((EditText)field(a.results,"search")).setText("kUcUn-dUr");
+                check(!a.results.isDrawerOpen(),"Typing query should auto-collapse drawer");
             });
             NavigationChecks.await(i,()->shownContains(a.root,"长生天气力里")!=null);
             ui(i,()->{
+                // Reopen drawer and tap an item; drawer must collapse immediately and stay closed on return.
+                clickDesc(a.root,"搜索筛选");
+                check(a.results.isDrawerOpen(),"Drawer did not reopen before item click");
                 ListView lv=(ListView)field(a.results,"list");
                 lv.performItemClick(lv.getChildAt(0),0,0);
             });
@@ -244,6 +264,7 @@ final class SearchUiChecks {
                 clickDesc(a.root,"返回");
             });
             NavigationChecks.await(i,()->!a.details);
+            ui(i,()->check(!a.results.isDrawerOpen(),"Returning from detail must keep filter drawer closed"));
             ui(i,()->{
                 ((EditText)field(a.results,"search")).setText("");
                 prefs.edit().putString("language","en").commit();

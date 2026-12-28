@@ -198,6 +198,7 @@ public class MainActivity extends Activity {
             beforeSettingsDetails = details;
         }
         audio.stopAudio();
+        results.closeDrawerImmediately();
         details = false;
         settingsOpen = true;
         hideKeyboard();
