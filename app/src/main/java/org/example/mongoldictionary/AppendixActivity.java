@@ -31,12 +31,16 @@ public class AppendixActivity extends Activity {
     public static final int TAB_LOCATIVES = 2;
 
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static JSONObject cachedAppendixData;
     private static Map<String, String> cachedEntryToStroke;
+    private static final Map<String, Bitmap> STROKE_BITMAPS = new HashMap<>();
 
     private String language;
+    private String translitStyle;
     private int activeSection = SECTION_INDEX;
     private boolean openedDirectly;
     private String focusStrokeId;
+    private int savedY;
     private JSONObject appendixData;
     private TextView barTitle;
     private LinearLayout body;
@@ -46,22 +50,43 @@ public class AppendixActivity extends Activity {
     private int dp(int n) { return UiTheme.dp(this, n); }
     private String tr(String zh, String en) { return language.equals("en") ? en : zh; }
 
+    private static JSONObject loadCachedData(Context context) {
+        if (cachedAppendixData != null) return cachedAppendixData;
+        try (InputStream in = context.getAssets().open("appendix.json")) {
+            cachedAppendixData = new JSONObject(new String(DictionaryStore.read(in, 400000), StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+            cachedAppendixData = null;
+        }
+        return cachedAppendixData;
+    }
+
+    private Bitmap strokeBitmap(String imgName) {
+        Bitmap cached = STROKE_BITMAPS.get(imgName);
+        if (cached != null) return cached;
+        try (InputStream imgIn = getAssets().open("appendix-strokes/" + imgName)) {
+            Bitmap bmp = BitmapFactory.decodeStream(imgIn);
+            if (bmp != null) {
+                STROKE_BITMAPS.put(imgName, bmp);
+                return bmp;
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     /** O(1) lookup from any stroke-name dictionary entry ID to its stroke_XX row ID. */
     static String strokeIdForEntry(Context context, String entryId) {
         if (entryId == null || entryId.isEmpty()) return null;
         if (cachedEntryToStroke == null) {
             Map<String, String> map = new HashMap<>();
-            try (InputStream in = context.getAssets().open("appendix.json")) {
-                JSONObject root = new JSONObject(new String(DictionaryStore.read(in, 400000), StandardCharsets.UTF_8));
-                JSONObject obj = root.optJSONObject("entry_to_stroke");
-                if (obj != null) {
-                    Iterator<String> keys = obj.keys();
-                    while (keys.hasNext()) {
-                        String k = keys.next();
-                        map.put(k, obj.optString(k, ""));
-                    }
+            JSONObject root = loadCachedData(context);
+            JSONObject obj = root == null ? null : root.optJSONObject("entry_to_stroke");
+            if (obj != null) {
+                Iterator<String> keys = obj.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    map.put(k, obj.optString(k, ""));
                 }
-            } catch (Exception ignored) {}
+            }
             cachedEntryToStroke = map;
         }
         return cachedEntryToStroke.get(entryId);
@@ -98,6 +123,7 @@ public class AppendixActivity extends Activity {
             activeSection = state.getInt("section", SECTION_INDEX);
             openedDirectly = state.getBoolean("openedDirectly", false);
             focusStrokeId = state.getString("focusStrokeId");
+            savedY = state.getInt("scrollY", 0);
         } else {
             focusStrokeId = getIntent().getStringExtra(EXTRA_STROKE_ID);
             if (focusStrokeId != null && !focusStrokeId.isEmpty()) {
@@ -111,13 +137,15 @@ public class AppendixActivity extends Activity {
                 openedDirectly = false;
             }
         }
-        loadData();
+        appendixData = loadCachedData(this);
         renderShell();
     }
 
     @Override public void onResume() {
         super.onResume();
-        if (language != null && !UiText.language(this).equals(language)) {
+        if (language != null && (!UiText.language(this).equals(language)
+                || !TransliterationDisplay.style(this).equals(translitStyle))) {
+            savedY = scroll == null ? 0 : scroll.getScrollY();
             renderShell();
         }
     }
@@ -126,20 +154,13 @@ public class AppendixActivity extends Activity {
         out.putInt("section", activeSection);
         out.putBoolean("openedDirectly", openedDirectly);
         out.putString("focusStrokeId", focusStrokeId);
+        out.putInt("scrollY", scroll == null ? 0 : scroll.getScrollY());
         super.onSaveInstanceState(out);
-    }
-
-    private void loadData() {
-        if (appendixData != null) return;
-        try (InputStream in = getAssets().open("appendix.json")) {
-            appendixData = new JSONObject(new String(DictionaryStore.read(in, 400000), StandardCharsets.UTF_8));
-        } catch (Exception ignored) {
-            appendixData = null;
-        }
     }
 
     private void renderShell() {
         language = UiText.language(this);
+        translitStyle = TransliterationDisplay.style(this);
         UiTheme.Palette c = UiTheme.colors(this);
 
         FrameLayout host = new FrameLayout(this);
@@ -168,6 +189,11 @@ public class AppendixActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         renderSection();
+        if (savedY > 0 && focusRowView == null) {
+            final int y = savedY;
+            savedY = 0;
+            scroll.post(() -> scroll.scrollTo(0, y));
+        }
     }
 
     private String sectionTitle(int sec) {
@@ -465,13 +491,11 @@ public class AppendixActivity extends Activity {
                 ImageView iv = new ImageView(this);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 iv.setAdjustViewBounds(true);
-                try (InputStream imgIn = getAssets().open("appendix-strokes/" + imgName)) {
-                    Bitmap bmp = BitmapFactory.decodeStream(imgIn);
-                    if (bmp != null) {
-                        iv.setImageBitmap(bmp);
-                        iv.setColorFilter(c.INK, PorterDuff.Mode.SRC_IN);
-                    }
-                } catch (Exception ignored) {}
+                Bitmap bmp = strokeBitmap(imgName);
+                if (bmp != null) {
+                    iv.setImageBitmap(bmp);
+                    iv.setColorFilter(c.INK, PorterDuff.Mode.SRC_IN);
+                }
                 iv.setMaxWidth(dp(70));
                 iv.setMaxHeight(dp(124));
                 plate.addView(iv, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));

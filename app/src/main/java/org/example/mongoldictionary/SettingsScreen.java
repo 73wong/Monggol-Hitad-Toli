@@ -137,7 +137,7 @@ final class SettingsScreen extends DictionaryScreen {
 
         LinearLayout guide = header(content, tr("指南与附录"), null);
         setting(guide, tr("转写与检索指南"), null, host::openInputGuide);
-        setting(guide, tr("词典附录"), tr("笔画 · 略语 · 时位词"), () -> host.openAppendix(null));
+        setting(guide, tr("词典附录"), null, () -> host.openAppendix(null));
 
         LinearLayout data = header(content, tr("数据管理"), null);
         inventory(data);

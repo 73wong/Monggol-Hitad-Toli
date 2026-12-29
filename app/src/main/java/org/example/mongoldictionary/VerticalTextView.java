@@ -49,7 +49,7 @@ public final class VerticalTextView extends View {
     private final boolean useVertPunct;
     private int highlightStart = -1, highlightEnd = -1;
     private Paint searchHighlightPaint;
-    private int linkStart = -1, linkEnd = -1;
+    private List<int[]> inlineLinks;
     private Runnable inlineLinkAction;
     private boolean tappedLink;
     private Paint linkLinePaint;
@@ -376,13 +376,26 @@ public final class VerticalTextView extends View {
         });
     }
 
-    /** Marks a phrase inside vertical text as directly tappable (e.g. "参见附录") with a crisp vertical underline. */
+    private boolean isInlineLinkPiece(Piece p) {
+        if (inlineLinks == null) return false;
+        int pEnd = p.start + p.text.length();
+        for (int[] span : inlineLinks) {
+            if (p.start < span[1] && pEnd > span[0]) return true;
+        }
+        return false;
+    }
+
+    /** Marks all occurrences of a phrase inside vertical text as directly tappable (e.g. "参见附录") with a crisp vertical underline. */
     public VerticalTextView setInlineLink(String phrase, Runnable action) {
         if (phrase == null || phrase.isEmpty() || action == null) return this;
         int idx = source.indexOf(phrase);
         if (idx < 0) return this;
-        linkStart = idx;
-        linkEnd = idx + phrase.length();
+        List<int[]> spans = new ArrayList<>();
+        while (idx >= 0) {
+            spans.add(new int[]{idx, idx + phrase.length()});
+            idx = source.indexOf(phrase, idx + phrase.length());
+        }
+        inlineLinks = spans;
         inlineLinkAction = action;
         ensureClickHandler();
         invalidate();
@@ -419,7 +432,7 @@ public final class VerticalTextView extends View {
                 boolean inBox = event.getX() >= px - padding && event.getX() <= px + p.breadth + padding
                         && event.getY() >= py - padding * 0.4f && event.getY() <= py + p.advance + padding * 0.4f;
                 if (!inBox) continue;
-                if (linkStart >= 0 && p.start < linkEnd && (p.start + p.text.length()) > linkStart) {
+                if (isInlineLinkPiece(p)) {
                     tappedLink = true;
                     break;
                 }
@@ -1002,7 +1015,7 @@ public final class VerticalTextView extends View {
         }
         float density = getResources().getDisplayMetrics().density;
         int inkColor = UiTheme.colors(getContext()).INK;
-        if (linkStart >= 0 && linkLinePaint == null) {
+        if (inlineLinks != null && linkLinePaint == null) {
             linkLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             linkLinePaint.setColor(inkColor);
             linkLinePaint.setStrokeWidth(1.25f * density);
@@ -1012,7 +1025,7 @@ public final class VerticalTextView extends View {
             float px = piece.x + dx;
             float py = piece.y + dy;
             if (clipped && (px + piece.breadth < drawClip.left || px > drawClip.right)) continue;
-            boolean isLink = linkStart >= 0 && piece.start < linkEnd && (piece.start + piece.text.length()) > linkStart;
+            boolean isLink = isInlineLinkPiece(piece);
             int drawColor = isLink ? inkColor : piece.color;
             if (piece.isCircled) {
                 circlePaint.setColor(drawColor);

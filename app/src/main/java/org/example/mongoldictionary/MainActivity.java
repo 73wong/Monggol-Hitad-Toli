@@ -119,7 +119,9 @@ public class MainActivity extends Activity {
         loadHistory();
         results.restore(state);
         settingsOpen = state != null && state.getBoolean("settingsOpen");
-        String restoreDetail = state == null ? null : state.getString("detailId");
+        String openEntryExtra = getIntent().getStringExtra("open_entry_id");
+        if (openEntryExtra != null) getIntent().removeExtra("open_entry_id");
+        String restoreDetail = state != null ? state.getString("detailId") : openEntryExtra;
         store = new DictionaryStore(this);
         final boolean restoreSettings = settingsOpen;
         final Set<String> startupFavorites = new HashSet<>(favorites);
