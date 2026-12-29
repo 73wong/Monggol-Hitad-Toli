@@ -25,6 +25,9 @@ public class MainActivity extends Activity {
     boolean details, settingsOpen;
     String detailId;
     final ArrayDeque<String> detailBackStack = new ArrayDeque<>();
+    int returnAppendixTab = AppendixActivity.SECTION_NONE;
+    int returnAppendixScroll;
+    boolean returnAppendixDirect;
     LinearLayout root;
     View beforeSettingsView;
     LinearLayout beforeSettings;
@@ -94,6 +97,12 @@ public class MainActivity extends Activity {
         String openId = intent.getStringExtra("open_entry_id");
         if (openId != null && !openId.isEmpty()) {
             intent.removeExtra("open_entry_id");
+            int retTab = intent.getIntExtra("return_appendix_tab", AppendixActivity.SECTION_NONE);
+            int retScroll = intent.getIntExtra("return_appendix_scroll", 0);
+            boolean retDirect = intent.getBooleanExtra("return_appendix_direct", false);
+            intent.removeExtra("return_appendix_tab");
+            intent.removeExtra("return_appendix_scroll");
+            intent.removeExtra("return_appendix_direct");
             if (loaded) {
                 JSONObject target = findById(openId);
                 if (target != null) {
@@ -101,6 +110,9 @@ public class MainActivity extends Activity {
                     beforeSettings = null;
                     beforeSettingsView = null;
                     detailBackStack.clear();
+                    returnAppendixTab = retTab;
+                    returnAppendixScroll = retScroll;
+                    returnAppendixDirect = retDirect;
                     detailScreen.detail(target);
                     return;
                 }
@@ -124,6 +136,9 @@ public class MainActivity extends Activity {
         if (state != null) {
             ArrayList<String> savedStack = state.getStringArrayList("detailBackStack");
             if (savedStack != null) detailBackStack.addAll(savedStack);
+            returnAppendixTab = state.getInt("returnAppendixTab", AppendixActivity.SECTION_NONE);
+            returnAppendixScroll = state.getInt("returnAppendixScroll", 0);
+            returnAppendixDirect = state.getBoolean("returnAppendixDirect", false);
         }
         String openEntryExtra = getIntent().getStringExtra("open_entry_id");
         if (openEntryExtra != null) getIntent().removeExtra("open_entry_id");
@@ -215,8 +230,18 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
+    void openAppendixTab(int tab) {
+        hideKeyboard();
+        android.content.Intent intent = new android.content.Intent(this, AppendixActivity.class);
+        intent.putExtra(AppendixActivity.EXTRA_TAB, tab);
+        startActivity(intent);
+    }
+
     void home() {
         detailBackStack.clear();
+        returnAppendixTab = AppendixActivity.SECTION_NONE;
+        returnAppendixScroll = 0;
+        returnAppendixDirect = false;
         results.show();
     }
 
@@ -238,6 +263,23 @@ public class MainActivity extends Activity {
                 detailScreen.detail(prev);
                 return;
             }
+        }
+        if (returnAppendixTab >= AppendixActivity.SECTION_INDEX) {
+            int tab = returnAppendixTab;
+            int scrollY = returnAppendixScroll;
+            boolean direct = returnAppendixDirect;
+            returnAppendixTab = AppendixActivity.SECTION_NONE;
+            returnAppendixScroll = 0;
+            returnAppendixDirect = false;
+            // Keep Settings behind the restored Appendix when opened from Settings -> Appendix.
+            if (!direct) settingsPage();
+            else home();
+            android.content.Intent intent = new android.content.Intent(this, AppendixActivity.class)
+                    .putExtra(AppendixActivity.EXTRA_TAB, tab)
+                    .putExtra(AppendixActivity.EXTRA_SCROLL_Y, scrollY)
+                    .putExtra(AppendixActivity.EXTRA_OPENED_DIRECTLY, direct);
+            startActivity(intent);
+            return;
         }
         home();
     }
@@ -292,6 +334,11 @@ public class MainActivity extends Activity {
             out.putString("detailId", detailId);
             if (!detailBackStack.isEmpty()) {
                 out.putStringArrayList("detailBackStack", new ArrayList<>(detailBackStack));
+            }
+            if (returnAppendixTab >= AppendixActivity.SECTION_INDEX) {
+                out.putInt("returnAppendixTab", returnAppendixTab);
+                out.putInt("returnAppendixScroll", returnAppendixScroll);
+                out.putBoolean("returnAppendixDirect", returnAppendixDirect);
             }
         }
         super.onSaveInstanceState(out);

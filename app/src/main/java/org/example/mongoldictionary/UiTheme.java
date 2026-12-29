@@ -33,11 +33,11 @@ final class UiTheme {
             BORDER = dark ? 0xFF38383A : 0xFFE5E5EA;
             BORDER_STRONG = dark ? 0xFFFFFFFF : 0xFF111111;
             HAIRLINE = dark ? 0xFF2C2C2E : 0xFFE5E5EA;
-            INK = dark ? 0xFFFFFFFF : 0xFF111111;
-            INK_BODY = dark ? 0xFFE5E5EA : 0xFF2C2C2E;
-            INK_SECONDARY = dark ? 0xFFAEAEB2 : 0xFF555555;
-            INK_MUTED = dark ? 0xFF8E8E93 : 0xFF767676;
-            INK_FAINT = dark ? 0xFF636366 : 0xFFAEAEB2;
+            INK = dark ? 0xFFFFFFFF : 0xFF080808;
+            INK_BODY = dark ? 0xFFF2F2F5 : 0xFF18181A;
+            INK_SECONDARY = dark ? 0xFFBEBEC4 : 0xFF3C3C42;
+            INK_MUTED = dark ? 0xFF96969C : 0xFF5C5C62;
+            INK_FAINT = dark ? 0xFF6E6E73 : 0xFF8E8E93;
             RIPPLE = dark ? 0x29FFFFFF : 0x14000000;
             RIPPLE_ON_DARK = dark ? 0x26000000 : 0x29FFFFFF;
             MATCH_HIGHLIGHT = dark ? 0xFF3A3A3C : 0xFFE5E5EA;
@@ -65,7 +65,7 @@ final class UiTheme {
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f)).start();
     }
 
-    private static Typeface serifFace;
+    private static Typeface serifFace, cjkFace, cjkBoldFace;
 
     static Typeface serif(Context context) {
         if (serifFace == null) {
@@ -74,12 +74,42 @@ final class UiTheme {
         return serifFace;
     }
 
-    static android.text.style.MetricAffectingSpan serifSpan(Context context) {
-        final Typeface face = serif(context);
+    /** Source Han Serif CN Medium (SIL OFL 1.1): crisp screen-weight GB18030-2022 vertical serif. */
+    static Typeface cjk(Context context) {
+        if (cjkFace == null) {
+            cjkFace = Typeface.createFromAsset(context.getAssets(), "fonts/SourceHanSerifCN-Medium.otf");
+        }
+        return cjkFace;
+    }
+
+    /** Source Han Serif CN Bold (SIL OFL 1.1): strong structural headings and dictionary anchors. */
+    static Typeface cjkBold(Context context) {
+        if (cjkBoldFace == null) {
+            cjkBoldFace = Typeface.createFromAsset(context.getAssets(), "fonts/SourceHanSerifCN-Bold.otf");
+        }
+        return cjkBoldFace;
+    }
+
+    static android.text.style.MetricAffectingSpan typefaceSpan(final Typeface face) {
         return new android.text.style.MetricAffectingSpan() {
             @Override public void updateDrawState(android.text.TextPaint paint) { paint.setTypeface(face); }
             @Override public void updateMeasureState(android.text.TextPaint paint) { paint.setTypeface(face); }
         };
+    }
+
+    static android.text.style.MetricAffectingSpan serifSpan(Context context) {
+        return typefaceSpan(serif(context));
+    }
+
+    static android.text.style.MetricAffectingSpan cjkBoldSpan(Context context) {
+        return typefaceSpan(cjkBold(context));
+    }
+
+    static View rule(Context context, float heightDp, int color) {
+        View line = new View(context);
+        line.setBackgroundColor(color);
+        line.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpFloat(context, heightDp)));
+        return line;
     }
 
     static int dp(Context context, int value) {

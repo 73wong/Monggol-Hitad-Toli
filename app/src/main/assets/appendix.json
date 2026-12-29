@@ -38,7 +38,8 @@
       "entry_id": "entry-2b3ebfc3-566c-51c3-92d0-313b6d852d82",
       "tr": "sidU(n)",
       "cyr": "шүд(эн)",
-      "ipa": "ʃud"
+      "ipa": "ʃud",
+      "alias_entry_id": "entry-e8453d5f-fb5c-5bb4-a7a9-413733731b08"
     },
     {
       "id": "stroke_04",
@@ -52,7 +53,8 @@
       "entry_id": "entry-178c2d0c-6c0a-5b7a-858a-1195521a1ba3",
       "tr": "silbi /5",
       "cyr": "шилбэ",
-      "ipa": "ʃilə̆b"
+      "ipa": "ʃilə̆b",
+      "alias_entry_id": "entry-bca51fde-1ea1-5c57-befd-069cccf41464"
     },
     {
       "id": "stroke_05",
@@ -79,7 +81,8 @@
       "entry_id": "entry-c691e5cf-b221-5df6-ad91-d0c601399dcb",
       "tr": "orkica /3",
       "cyr": "орхиц",
-      "ipa": "œrxɪtʃ"
+      "ipa": "œrxɪtʃ",
+      "alias_entry_id": "entry-d911b3c1-a374-57bb-8904-8f59cb96da22"
     },
     {
       "id": "stroke_07",
@@ -93,7 +96,8 @@
       "entry_id": "entry-36e55d92-e5f9-5741-9054-999089f8100c",
       "tr": "uruGsilaG_a",
       "cyr": "урагшлага",
-      "ipa": "ʊrɑ̆ɡʃlɑ̆ɡ"
+      "ipa": "ʊrɑ̆ɡʃlɑ̆ɡ",
+      "alias_entry_id": "entry-89bd281c-bc01-58ad-bfb6-1e9a8cd339ce"
     },
     {
       "id": "stroke_08",
@@ -120,7 +124,8 @@
       "entry_id": "entry-ecb0200d-1dfa-5b41-ac85-411671e5dec7",
       "tr": "kimusu(n)",
       "cyr": "хумс(ан)",
-      "ipa": "xʊms"
+      "ipa": "xʊms",
+      "alias_entry_id": "entry-0a8fe925-080d-5ad4-affb-702d62313648"
     },
     {
       "id": "stroke_10",
@@ -173,7 +178,8 @@
       "entry_id": "entry-c2b91338-d2d5-5953-b069-193f61a172b8",
       "tr": "dusul",
       "cyr": "дусал",
-      "ipa": "dʊsɑ̆l"
+      "ipa": "dʊsɑ̆l",
+      "alias_entry_id": "entry-ec3d281d-afbc-5175-8321-c2336001c343"
     },
     {
       "id": "stroke_14",
@@ -226,7 +232,8 @@
       "entry_id": "entry-db8d9b4b-dd6a-5982-b61f-d2a0470dd5b2",
       "tr": "secig",
       "cyr": "сэчиг",
-      "ipa": "sətʃig"
+      "ipa": "sətʃig",
+      "alias_entry_id": "entry-1ebb3908-0fb7-55b5-857d-7686560b7b08"
     },
     {
       "id": "stroke_18",
@@ -486,13 +493,8 @@
     "entry-7a0ef4ba-de38-59dc-927c-729fe90616dd": "stroke_16",
     "entry-f4ad1cf1-4983-58fd-97a8-1c0d7c26c53c": "stroke_16",
     "entry-db8d9b4b-dd6a-5982-b61f-d2a0470dd5b2": "stroke_17",
-    "entry-1ebb3908-0fb7-55b5-857d-7686560b7b08": "stroke_17",
-    "entry-437b3f00-0713-5fa7-b82e-73782ea12d25": "stroke_17",
     "entry-9430576d-b153-5d02-aaab-cf7238ce2802": "stroke_18",
-    "entry-31a66b23-4c3c-5364-8eae-75cc3c48a85f": "stroke_20",
     "entry-9fb4c08a-f828-5a7a-988f-dce35643052d": "stroke_26",
-    "entry-ac312261-81d8-5555-b731-0b4186450e6f": "stroke_27",
-    "entry-4944c8dd-1809-5c51-b138-a774d3898f4f": "stroke_27",
     "entry-supplement-171-goqatai-zartig": "stroke_18",
     "entry-supplement-171-biteguu-zartig": "stroke_19",
     "entry-5f98843a-bbb5-5bad-8a7e-ebc4017535d3": "stroke_20",
@@ -508,7 +510,12 @@
     "entry-supplement-171-goqatai-silbi": "stroke_31",
     "entry-supplement-171-bosoga-silbi": "stroke_32",
     "entry-supplement-171-erteger-silbi": "stroke_33",
-    "entry-cd6f9bd0-92fe-566e-a9fc-36350eaf298d": "stroke_34"
+    "entry-cd6f9bd0-92fe-566e-a9fc-36350eaf298d": "stroke_34",
+    "entry-31a66b23-4c3c-5364-8eae-75cc3c48a85f": "",
+    "entry-ac312261-81d8-5555-b731-0b4186450e6f": "",
+    "entry-4944c8dd-1809-5c51-b138-a774d3898f4f": "",
+    "entry-437b3f00-0713-5fa7-b82e-73782ea12d25": "",
+    "entry-1ebb3908-0fb7-55b5-857d-7686560b7b08": "stroke_17"
   },
   "symbols": [
     {
@@ -875,11 +882,95 @@
   ],
   "locatives": [
     {
+      "root_zh": "前、南",
+      "root_en": "Front / South",
+      "forms": [
+        {
+          "role": "时位",
+          "zh": "前、南",
+          "words": [
+            {
+              "id": "entry-5d358f98-d3bc-5e7f-bb68-9319c8ee1844",
+              "mon": "ᠡᠮᠦᠨ᠎ᠡ",
+              "tr": "emUn_e",
+              "cyr": "өмнө",
+              "ipa": "omŏn"
+            }
+          ]
+        },
+        {
+          "role": "处位",
+          "zh": "前边、南边",
+          "words": [
+            {
+              "id": "entry-cfa09b16-6415-503d-a0cf-038f3b2e035b",
+              "mon": "ᠡᠮᠦᠨᠡᠲᠡᠢ",
+              "tr": "emUnetei",
+              "cyr": "өмнөтэй",
+              "ipa": "omŏntøː"
+            }
+          ]
+        },
+        {
+          "role": "部位",
+          "zh": "前部、南部",
+          "words": [
+            {
+              "id": "entry-dcfe7148-17f0-58a3-9ece-6bdd0c264e3a",
+              "mon": "ᠡᠮᠦᠨᠡᠲᠦ",
+              "tr": "emUnetU",
+              "cyr": "өмнөд",
+              "ipa": "omnŏt"
+            }
+          ]
+        },
+        {
+          "role": "属位",
+          "zh": "前边的、南边的",
+          "words": [
+            {
+              "id": "entry-de5ec729-a89a-53f5-89c4-01dc8593d920",
+              "mon": "ᠡᠮᠦᠨᠡᠬᠢ",
+              "tr": "emUneki",
+              "cyr": "өмнөх",
+              "ipa": "omnŏx"
+            }
+          ]
+        },
+        {
+          "role": "方位",
+          "zh": "靠前、靠南",
+          "words": [
+            {
+              "id": "entry-a5aa7ecd-d520-586b-94c2-80c2d3b7d248",
+              "mon": "ᠡᠮᠦᠨᠡᠭᠦᠷ",
+              "tr": "emUnegUr",
+              "cyr": "өмнүүр",
+              "ipa": "omnuːr"
+            }
+          ]
+        },
+        {
+          "role": "方向",
+          "zh": "向前、向南",
+          "words": [
+            {
+              "id": "entry-15bd7be9-51c3-5fa0-8f07-b5469a10b5b6",
+              "mon": "ᠡᠮᠦᠨᠡᠰᠢ",
+              "tr": "emUnesi",
+              "cyr": "өмнөш",
+              "ipa": "omŏnʃ"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "root_zh": "后、北",
       "root_en": "Back / North",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "后、北",
           "words": [
             {
@@ -892,15 +983,15 @@
           ]
         },
         {
-          "role": "方位",
+          "role": "处位",
           "zh": "后边、北边",
           "words": [
             {
-              "id": "entry-d1b6288d-4099-570a-a6e3-33f7a9f203a8",
-              "mon": "ᠬᠣᠢᠭᠤᠷ",
-              "tr": "qoiGur",
-              "cyr": "хойгуур",
-              "ipa": "xœːgʊːr"
+              "id": "entry-e84706a3-d7a1-5984-a0c0-9416e559e2f1",
+              "mon": "ᠬᠣᠢᠲᠠᠢ",
+              "tr": "qoitai",
+              "cyr": "хойтой",
+              "ipa": "xœːtœː"
             }
           ]
         },
@@ -918,15 +1009,22 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "后边的、北边的",
           "words": [
             {
               "id": "entry-fc19629f-91ce-581b-bc98-05c33fb3ac6a",
               "mon": "ᠬᠣᠢᠨᠠᠬᠢ",
               "tr": "qoinaki",
-              "cyr": "хойнох\nхойнохь",
+              "cyr": "хойнох, хойнохь",
               "ipa": "xœːnɔ̆x"
+            },
+            {
+              "id": "entry-a261fe02-0b4a-574f-a81c-cdcd7ee1ea16",
+              "mon": "ᠬᠣᠢᠲᠤᠬᠢ",
+              "tr": "qoituki /1",
+              "cyr": "хойдох",
+              "ipa": "xœːtɔ̆x"
             },
             {
               "id": "entry-0d20ade4-6d18-5cad-833c-c1f884aac8ad",
@@ -938,15 +1036,15 @@
           ]
         },
         {
-          "role": "趋近",
+          "role": "方位",
           "zh": "靠后、靠北",
           "words": [
             {
-              "id": "entry-e84706a3-d7a1-5984-a0c0-9416e559e2f1",
-              "mon": "ᠬᠣᠢᠲᠠᠢ",
-              "tr": "qoitai",
-              "cyr": "хойтой",
-              "ipa": "xœːtœː"
+              "id": "entry-d1b6288d-4099-570a-a6e3-33f7a9f203a8",
+              "mon": "ᠬᠣᠢᠭᠤᠷ",
+              "tr": "qoiGur",
+              "cyr": "хойгуур",
+              "ipa": "xœːgʊːr"
             }
           ]
         },
@@ -971,7 +1069,7 @@
           ]
         },
         {
-          "role": "补充",
+          "role": "其他形式",
           "zh": "以后、北部",
           "words": [
             {
@@ -997,7 +1095,7 @@
       "root_en": "East / Left",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "东",
           "words": [
             {
@@ -1010,14 +1108,14 @@
           ]
         },
         {
-          "role": "方位",
+          "role": "处位",
           "zh": "东边",
           "words": [
             {
               "id": "entry-060cdb19-dc70-5d24-aef9-f7ebe21bdd38",
               "mon": "ᠵᠡᠭᠦᠨᠲᠡᠢ",
               "tr": "jegUntei",
-              "cyr": "зүүнтэй",
+              "cyr": "зүүнтээ",
               "ipa": "dʒuːnteː"
             }
           ]
@@ -1036,20 +1134,20 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "东边的",
           "words": [
             {
-              "id": "entry-060cdb19-dc70-5d24-aef9-f7ebe21bdd38",
-              "mon": "ᠵᠡᠭᠦᠨᠲᠡᠢ",
-              "tr": "jegUntei",
-              "cyr": "зүүнтэй",
-              "ipa": "dʒuːnteː"
+              "id": "entry-supplement-180-jegunteiki",
+              "mon": "ᠵᠡᠭᠦᠨᠲᠡᠢᠬᠢ",
+              "tr": "jegUnteiki",
+              "cyr": "зүүнтээх",
+              "ipa": "dʒuːnteːx"
             }
           ]
         },
         {
-          "role": "趋近",
+          "role": "方位",
           "zh": "靠东",
           "words": [
             {
@@ -1063,7 +1161,7 @@
               "id": "entry-2a559587-7e8c-5fb2-b60d-5cbb0b95b96d",
               "mon": "ᠵᠡᠭᠦᠨᠲᠡᠢᠭᠦᠷ",
               "tr": "jegUnteigUr",
-              "cyr": "зүүнтэйгүүр",
+              "cyr": "зүүнтээгүүр",
               "ipa": "dʒuːnteːguːr"
             }
           ]
@@ -1088,7 +1186,7 @@
       "root_en": "West / Right",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "西",
           "words": [
             {
@@ -1101,7 +1199,7 @@
           ]
         },
         {
-          "role": "方位",
+          "role": "处位",
           "zh": "西边",
           "words": [
             {
@@ -1127,20 +1225,20 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "西边的",
           "words": [
             {
-              "id": "entry-81adf31d-9d95-57a2-bb06-91c393cc9e7f",
-              "mon": "ᠪᠠᠷᠠᠭᠤᠨᠲᠠᠢ",
-              "tr": "baraGuntai",
-              "cyr": "баруунтаа",
-              "ipa": "bɑrʊːntæː"
+              "id": "entry-supplement-180-baraguntaiki",
+              "mon": "ᠪᠠᠷᠠᠭᠤᠨᠲᠠᠢᠬᠢ",
+              "tr": "baraGuntaiki",
+              "cyr": "баруунтаах",
+              "ipa": "bɑrʊːntæːx"
             }
           ]
         },
         {
-          "role": "趋近",
+          "role": "方位",
           "zh": "靠西",
           "words": [
             {
@@ -1186,7 +1284,7 @@
       "root_en": "Up / Above",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "上",
           "words": [
             {
@@ -1199,15 +1297,15 @@
           ]
         },
         {
-          "role": "方位",
+          "role": "处位",
           "zh": "上边",
           "words": [
             {
-              "id": "entry-7e6b73d2-8975-54cf-9d2a-a7a681cf1353",
-              "mon": "ᠳᠡᠭᠡᠭᠦᠷ",
-              "tr": "degegUr",
-              "cyr": "дээгүүр",
-              "ipa": "dəːɡuːr"
+              "id": "entry-ae92e2ef-af29-58d6-95e7-3abdf2b9f112",
+              "mon": "ᠳᠡᠭᠡᠲᠡᠢ",
+              "tr": "degetei",
+              "cyr": "дээтэй",
+              "ipa": "dəːteː"
             }
           ]
         },
@@ -1225,35 +1323,35 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "上边的",
           "words": [
-            {
-              "id": "entry-c2245fe7-ffb0-535b-b082-182a50bc5ceb",
-              "mon": "ᠳᠡᠭᠡᠳᠦᠬᠢ",
-              "tr": "degedUki",
-              "cyr": "дээдэх",
-              "ipa": "dəːdə̆x"
-            },
             {
               "id": "entry-e6f1549c-da35-5bd5-b3e0-2ac01ffc2f20",
               "mon": "ᠳᠡᠭᠡᠷᠡᠬᠢ",
               "tr": "degereki",
               "cyr": "дээрх(и)",
               "ipa": "dəːrə̆x"
+            },
+            {
+              "id": "entry-c2245fe7-ffb0-535b-b082-182a50bc5ceb",
+              "mon": "ᠳᠡᠭᠡᠳᠦᠬᠢ",
+              "tr": "degedUki",
+              "cyr": "дээдэх",
+              "ipa": "dəːdə̆x"
             }
           ]
         },
         {
-          "role": "趋近",
+          "role": "方位",
           "zh": "靠上",
           "words": [
             {
-              "id": "entry-ae92e2ef-af29-58d6-95e7-3abdf2b9f112",
-              "mon": "ᠳᠡᠭᠡᠲᠡᠢ",
-              "tr": "degetei",
-              "cyr": "дээтэй",
-              "ipa": "dəːteː"
+              "id": "entry-7e6b73d2-8975-54cf-9d2a-a7a681cf1353",
+              "mon": "ᠳᠡᠭᠡᠭᠦᠷ",
+              "tr": "degegUr",
+              "cyr": "дээгүүр",
+              "ipa": "dəːɡuːr"
             }
           ]
         },
@@ -1284,20 +1382,20 @@
       "root_en": "Down / Below",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "下",
           "words": [
             {
               "id": "entry-96ef5a34-c86e-5a33-a514-4615a3b1885d",
               "mon": "ᠳᠣᠣᠷ᠎ᠠ",
               "tr": "door_a",
-              "cyr": "доор\nдор",
+              "cyr": "доор, дор",
               "ipa": "dɔːr"
             }
           ]
         },
         {
-          "role": "方位",
+          "role": "处位",
           "zh": "下边",
           "words": [
             {
@@ -1330,7 +1428,7 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "下边的",
           "words": [
             {
@@ -1350,15 +1448,15 @@
           ]
         },
         {
-          "role": "趋近",
+          "role": "方位",
           "zh": "靠下",
           "words": [
             {
-              "id": "entry-61950aa2-44b7-5db1-a8be-e694ba634d96",
-              "mon": "ᠳᠣᠭᠣᠲᠠᠢ",
-              "tr": "doGotai",
-              "cyr": "доотой",
-              "ipa": "dɔːtœː"
+              "id": "entry-d0c447c6-0d16-5b7a-8f20-a58c88bc993e",
+              "mon": "ᠳᠣᠭᠤᠤᠷ",
+              "tr": "doGuur",
+              "cyr": "доогуур",
+              "ipa": "dɔːɡʊːr"
             }
           ]
         },
@@ -1372,6 +1470,13 @@
               "tr": "doGoGsi",
               "cyr": "доош(оо)",
               "ipa": "dɔːʃ"
+            },
+            {
+              "id": "entry-c338caa2-11fc-51d1-9214-c92ccb8415a7",
+              "mon": "ᠳᠣᠷᠣᠭᠰᠢ",
+              "tr": "doroGsi",
+              "cyr": "дорогш",
+              "ipa": "dɔrɔ̆ɡʃ"
             },
             {
               "id": "entry-dfe75be4-43a1-506a-a6dc-02b32bba55ac",
@@ -1389,7 +1494,7 @@
       "root_en": "Center / Middle",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "中",
           "words": [
             {
@@ -1398,19 +1503,6 @@
               "tr": "dumda",
               "cyr": "дунд",
               "ipa": "dʊnd"
-            }
-          ]
-        },
-        {
-          "role": "方位",
-          "zh": "中间",
-          "words": [
-            {
-              "id": "entry-99a176a4-0a1f-539f-8741-986eabf0f285",
-              "mon": "ᠳᠤᠮᠳᠠᠭᠤᠷ",
-              "tr": "dumdaGur",
-              "cyr": "дундуур",
-              "ipa": "dʊndʊːr"
             }
           ]
         },
@@ -1428,7 +1520,7 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "中间的",
           "words": [
             {
@@ -1446,6 +1538,19 @@
               "ipa": "dʊndʊːrɑ̆x"
             }
           ]
+        },
+        {
+          "role": "方位",
+          "zh": "中间",
+          "words": [
+            {
+              "id": "entry-99a176a4-0a1f-539f-8741-986eabf0f285",
+              "mon": "ᠳᠤᠮᠳᠠᠭᠤᠷ",
+              "tr": "dumdaGur",
+              "cyr": "дундуур",
+              "ipa": "dʊndʊːr"
+            }
+          ]
         }
       ]
     },
@@ -1454,7 +1559,7 @@
       "root_en": "Outside",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "外",
           "words": [
             {
@@ -1474,16 +1579,9 @@
           ]
         },
         {
-          "role": "方位",
+          "role": "处位",
           "zh": "外边",
           "words": [
-            {
-              "id": "entry-6e1e6422-6596-5abc-b6b1-99c2e54ec9c3",
-              "mon": "ᠭᠠᠳᠠᠭᠤᠷ",
-              "tr": "GadaGur",
-              "cyr": "гадуур",
-              "ipa": "gɑdʊːr"
-            },
             {
               "id": "entry-482b9500-6700-5259-b0f1-fa1d47a12424",
               "mon": "ᠭᠠᠳᠠᠲᠠᠢ",
@@ -1507,7 +1605,7 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "外边的",
           "words": [
             {
@@ -1523,6 +1621,19 @@
               "tr": "GadaGurki",
               "cyr": "гадуурх",
               "ipa": "gɑdʊːrɑ̆x"
+            }
+          ]
+        },
+        {
+          "role": "方位",
+          "zh": "靠外",
+          "words": [
+            {
+              "id": "entry-6e1e6422-6596-5abc-b6b1-99c2e54ec9c3",
+              "mon": "ᠭᠠᠳᠠᠭᠤᠷ",
+              "tr": "GadaGur",
+              "cyr": "гадуур",
+              "ipa": "gɑdʊːr"
             }
           ]
         },
@@ -1546,7 +1657,7 @@
       "root_en": "Inside",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "内、里",
           "words": [
             {
@@ -1566,19 +1677,6 @@
           ]
         },
         {
-          "role": "方位",
-          "zh": "里边",
-          "words": [
-            {
-              "id": "entry-3a0d07b9-56e1-5393-bcfa-c3f808631895",
-              "mon": "ᠳᠣᠲᠣᠭᠤᠷ",
-              "tr": "dotoGur",
-              "cyr": "дотуур",
-              "ipa": "dɔtʊːr"
-            }
-          ]
-        },
-        {
           "role": "部位",
           "zh": "内部",
           "words": [
@@ -1592,7 +1690,7 @@
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "里边的",
           "words": [
             {
@@ -1606,7 +1704,7 @@
               "id": "entry-573493ac-537b-5965-bd31-f8ce7b39e04b",
               "mon": "ᠳᠣᠲᠣᠨᠠᠬᠢ",
               "tr": "dotonaki",
-              "cyr": "дотно",
+              "cyr": "дотнох",
               "ipa": "dɔtnɔ̆x"
             },
             {
@@ -1615,6 +1713,19 @@
               "tr": "dotoGurki",
               "cyr": "дотуурх",
               "ipa": "dɔtʊːrɑ̆x"
+            }
+          ]
+        },
+        {
+          "role": "方位",
+          "zh": "靠里",
+          "words": [
+            {
+              "id": "entry-3a0d07b9-56e1-5393-bcfa-c3f808631895",
+              "mon": "ᠳᠣᠲᠣᠭᠤᠷ",
+              "tr": "dotoGur",
+              "cyr": "дотуур",
+              "ipa": "dɔtʊːr"
             }
           ]
         },
@@ -1638,9 +1749,42 @@
       "root_en": "This side",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "这边",
           "words": [
+            {
+              "id": "entry-af603f82-79d3-5007-af09-dacf6540f488",
+              "mon": "ᠨᠠᠭᠠᠨ᠎ᠠ",
+              "tr": "naGan_a",
+              "cyr": "наана",
+              "ipa": "nɑːn"
+            }
+          ]
+        },
+        {
+          "role": "处位",
+          "zh": "这边",
+          "words": [
+            {
+              "id": "entry-f943d4bd-5279-5553-9f38-6e3d39c6fe1f",
+              "mon": "ᠨᠠᠭᠠᠲᠠᠢ",
+              "tr": "naGatai",
+              "cyr": "наатай",
+              "ipa": "nɑːtæː"
+            }
+          ]
+        },
+        {
+          "role": "部位",
+          "zh": "这边",
+          "words": [
+            {
+              "id": "entry-a965a1b7-ee7e-5e38-adf6-07c955589367",
+              "mon": "ᠨᠠᠭᠠᠳᠤ",
+              "tr": "naGadu",
+              "cyr": "наад",
+              "ipa": "nɑːd～\nnɑːt"
+            },
             {
               "id": "entry-407057c6-b027-5795-b939-4f51c5e98b37",
               "mon": "ᠢᠨᠠᠳᠤ",
@@ -1651,15 +1795,82 @@
           ]
         },
         {
-          "role": "方位",
-          "zh": "往这边、向这边",
+          "role": "属位",
+          "zh": "这边的",
           "words": [
+            {
+              "id": "entry-2e395397-366e-5cf4-a06f-6c31766e6519",
+              "mon": "ᠨᠠᠭᠠᠨᠠᠬᠢ",
+              "tr": "naGanaki",
+              "cyr": "наанах",
+              "ipa": "nɑːnɑ̆x"
+            },
+            {
+              "id": "entry-51f6d8cf-4acb-5aba-9050-69404c93380d",
+              "mon": "ᠨᠠᠭᠠᠳᠤᠬᠢ",
+              "tr": "naGaduki",
+              "cyr": "наадах",
+              "ipa": "nɑːdɑ̆x～\nnɑːtɑ̆x"
+            },
+            {
+              "id": "entry-b302b93c-82de-5650-96ea-3bb1b257888b",
+              "mon": "ᠨᠠᠭᠠᠲᠠᠢᠬᠢ",
+              "tr": "naGataiki",
+              "cyr": "наатайх",
+              "ipa": "nɑːtæːx"
+            }
+          ]
+        },
+        {
+          "role": "方位",
+          "zh": "靠这边",
+          "words": [
+            {
+              "id": "entry-b38eeb2f-1efa-5e14-a5f9-09b9623cb15e",
+              "mon": "ᠨᠠᠭᠠᠭᠤᠷ",
+              "tr": "naGaGur",
+              "cyr": "наагуур",
+              "ipa": "nɑːɡʊːr"
+            }
+          ]
+        },
+        {
+          "role": "方向",
+          "zh": "向这边",
+          "words": [
+            {
+              "id": "entry-8627bcbb-bfa4-517e-aad2-e709e6871225",
+              "mon": "ᠨᠠᠭᠠᠰᠢ",
+              "tr": "naGasi",
+              "cyr": "нааш",
+              "ipa": "nɑːʃ"
+            },
             {
               "id": "entry-630f8573-71cd-5cb0-ac96-b9fcedf54b7e",
               "mon": "ᠢᠨᠠᠭᠰᠢ",
               "tr": "inaGsi",
               "cyr": "янагш",
               "ipa": "ɪnɑ̆gʃ"
+            }
+          ]
+        },
+        {
+          "role": "其他形式",
+          "zh": "往这边",
+          "words": [
+            {
+              "id": "entry-e66ad2a8-2498-5e40-b690-b8e89421e667",
+              "mon": "ᠨᠠᠰᠢ",
+              "tr": "nasi",
+              "cyr": "нааш",
+              "ipa": "nɑːʃ"
+            },
+            {
+              "id": "entry-0765e2ec-2d6e-5770-b6f9-4ac849726052",
+              "mon": "ᠡᠢᠰᠢ",
+              "tr": "eisi",
+              "cyr": "ийш",
+              "ipa": "iːʃ"
             },
             {
               "id": "entry-9df4e93c-489d-5b82-a35b-b3e2bab7fba5",
@@ -1676,26 +1887,6 @@
               "ipa": "ɪnɑ̆r"
             }
           ]
-        },
-        {
-          "role": "补充",
-          "zh": "往这边（口）",
-          "words": [
-            {
-              "id": "entry-0765e2ec-2d6e-5770-b6f9-4ac849726052",
-              "mon": "ᠡᠢᠰᠢ",
-              "tr": "eisi",
-              "cyr": "ийш",
-              "ipa": "iːʃ"
-            },
-            {
-              "id": "entry-e66ad2a8-2498-5e40-b690-b8e89421e667",
-              "mon": "ᠨᠠᠰᠢ",
-              "tr": "nasi",
-              "cyr": "нааш",
-              "ipa": "nɑːʃ"
-            }
-          ]
         }
       ]
     },
@@ -1704,7 +1895,7 @@
       "root_en": "That side",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "那边",
           "words": [
             {
@@ -1713,27 +1904,13 @@
               "tr": "caGan_a",
               "cyr": "цаана",
               "ipa": "tʃɑːn"
-            },
-            {
-              "id": "entry-01d24eb2-702b-507c-9655-bfe8e436bc57",
-              "mon": "ᠴᠢᠨᠠᠳᠤ",
-              "tr": "cinadu",
-              "cyr": "чанад",
-              "ipa": "tʃɑnɑ̆d"
             }
           ]
         },
         {
-          "role": "方位",
-          "zh": "那边、在那边",
+          "role": "处位",
+          "zh": "那边",
           "words": [
-            {
-              "id": "entry-7aae7ed5-bc35-58ce-915e-d9894916079e",
-              "mon": "ᠴᠠᠭᠠᠭᠤᠷ",
-              "tr": "caGaGur",
-              "cyr": "цаагуур",
-              "ipa": "tʃɑːɡʊːr"
-            },
             {
               "id": "entry-d2e9c6f3-05b5-5b1c-b7e1-6a86a4075cad",
               "mon": "ᠴᠠᠭᠠᠲᠠᠢ",
@@ -1745,19 +1922,26 @@
         },
         {
           "role": "部位",
-          "zh": "那面",
+          "zh": "那边",
           "words": [
             {
               "id": "entry-d9d18b3a-78a6-544d-9504-233263b593ce",
               "mon": "ᠴᠠᠭᠠᠲᠤ",
               "tr": "caGatu",
-              "cyr": "цагаат",
+              "cyr": "цаад",
               "ipa": "tʃɑːt"
+            },
+            {
+              "id": "entry-01d24eb2-702b-507c-9655-bfe8e436bc57",
+              "mon": "ᠴᠢᠨᠠᠳᠤ",
+              "tr": "cinadu",
+              "cyr": "чанад",
+              "ipa": "tʃɑnɑ̆d"
             }
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "那边的",
           "words": [
             {
@@ -1777,22 +1961,15 @@
           ]
         },
         {
-          "role": "趋近",
-          "zh": "稍靠那边",
+          "role": "方位",
+          "zh": "靠那边",
           "words": [
             {
-              "id": "entry-3992d61d-7f48-5417-b585-814735bcc614",
-              "mon": "ᠴᠠᠭᠠᠨᠠᠬᠠᠨ",
-              "tr": "caGanaqan",
-              "cyr": "цаанахан",
-              "ipa": "tʃɑːnxɑ̆n"
-            },
-            {
-              "id": "entry-7870c753-7bfd-524c-a453-4ddf78dc1b21",
-              "mon": "ᠴᠠᠭᠠᠬᠠᠨᠠᠭᠤᠷ",
-              "tr": "caGaqanaGur",
-              "cyr": "цаахнуур",
-              "ipa": "tʃɑːxnʊːr"
+              "id": "entry-7aae7ed5-bc35-58ce-915e-d9894916079e",
+              "mon": "ᠴᠠᠭᠠᠭᠤᠷ",
+              "tr": "caGaGur",
+              "cyr": "цаагуур",
+              "ipa": "tʃɑːɡʊːr"
             }
           ]
         },
@@ -1817,33 +1994,33 @@
           ]
         },
         {
-          "role": "补充",
-          "zh": "今后、进一步",
+          "role": "其他形式",
+          "zh": "往那边、今后",
           "words": [
-            {
-              "id": "entry-0020837c-d17a-5199-82c1-c111df02db17",
-              "mon": "ᠴᠢᠨᠠᠭᠰᠢᠳᠠ",
-              "tr": "cinaGsida",
-              "cyr": "цаашид",
-              "ipa": "tʃɑːʃɪd"
-            },
             {
               "id": "entry-d0d91f38-4b29-50bf-8cf1-fd9983ae3119",
               "mon": "ᠴᠠᠭᠠᠰᠢᠬᠠᠨ",
               "tr": "caGasiqan",
               "cyr": "цаашхан",
               "ipa": "tʃɑːʃxɑ̆n"
+            },
+            {
+              "id": "entry-0020837c-d17a-5199-82c1-c111df02db17",
+              "mon": "ᠴᠢᠨᠠᠭᠰᠢᠳᠠ",
+              "tr": "cinaGsida",
+              "cyr": "цаашид",
+              "ipa": "tʃɑːʃɪd"
             }
           ]
         }
       ]
     },
     {
-      "root_zh": "先、前",
-      "root_en": "Before / Front / South",
+      "root_zh": "先",
+      "root_en": "Before / Earlier",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "先、前",
           "words": [
             {
@@ -1863,8 +2040,21 @@
           ]
         },
         {
-          "role": "方位",
-          "zh": "前边、南边",
+          "role": "处位",
+          "zh": "前边",
+          "words": [
+            {
+              "id": "entry-4330a074-b3a7-52cd-a65f-3c15f2bd9e07",
+              "mon": "ᠤᠷᠢᠲᠠᠢ",
+              "tr": "uritai",
+              "cyr": "урьтай",
+              "ipa": "ʏrtæː"
+            }
+          ]
+        },
+        {
+          "role": "部位",
+          "zh": "前部、先前",
           "words": [
             {
               "id": "entry-48e5a1ca-a72d-5793-a401-e1b76266c8b7",
@@ -1879,18 +2069,11 @@
               "tr": "urdu",
               "cyr": "урд",
               "ipa": "ʊrd"
-            },
-            {
-              "id": "entry-613cf48a-66e7-5716-9c28-60d4624cebea",
-              "mon": "ᠤᠷᠢᠳᠤᠭᠤᠷ",
-              "tr": "uriduGur",
-              "cyr": "урдуур",
-              "ipa": "ʊrdʊːr"
             }
           ]
         },
         {
-          "role": "属格形容",
+          "role": "属位",
           "zh": "前边的、先前的",
           "words": [
             {
@@ -1899,6 +2082,13 @@
               "tr": "uriduki",
               "cyr": "урдах",
               "ipa": "ʊrdɑ̆x"
+            },
+            {
+              "id": "entry-d5008479-4a36-5296-a057-a14a8aa2e7e2",
+              "mon": "ᠤᠷᠢᠲᠠᠢᠬᠢ",
+              "tr": "uritaiki",
+              "cyr": "урьдахь",
+              "ipa": "ʏrtæːx"
             },
             {
               "id": "entry-27e1fac1-fa74-5f87-bffc-5a0a29c34379",
@@ -1910,8 +2100,21 @@
           ]
         },
         {
+          "role": "方位",
+          "zh": "靠前",
+          "words": [
+            {
+              "id": "entry-613cf48a-66e7-5716-9c28-60d4624cebea",
+              "mon": "ᠤᠷᠢᠳᠤᠭᠤᠷ",
+              "tr": "uriduGur",
+              "cyr": "урдуур",
+              "ipa": "ʊrdʊːr"
+            }
+          ]
+        },
+        {
           "role": "方向",
-          "zh": "向前、向南",
+          "zh": "向前",
           "words": [
             {
               "id": "entry-27494bf0-e29d-53e4-ac24-2c2b98874054",
@@ -1923,7 +2126,7 @@
           ]
         },
         {
-          "role": "补充",
+          "role": "其他形式",
           "zh": "以后（时间）",
           "words": [
             {
@@ -1938,11 +2141,89 @@
       ]
     },
     {
+      "root_zh": "后（背、后）",
+      "root_en": "Rear / Behind",
+      "forms": [
+        {
+          "role": "时位",
+          "zh": "后、背",
+          "words": [
+            {
+              "id": "entry-2a2e0fae-a03b-5320-bd2f-faf7fa6c459d",
+              "mon": "ᠠᠷᠤ(᠊ᠨ)",
+              "tr": "aru(n)",
+              "cyr": "ар",
+              "ipa": "ɑr"
+            }
+          ]
+        },
+        {
+          "role": "处位",
+          "zh": "后边",
+          "words": [
+            {
+              "id": "entry-598592ee-1c25-5070-a9a5-19ab988f08ec",
+              "mon": "ᠠᠷᠤᠨᠲᠠᠢ",
+              "tr": "aruntai",
+              "cyr": "арантай",
+              "ipa": "ɑrɑ̆ntæː"
+            }
+          ]
+        },
+        {
+          "role": "属位",
+          "zh": "后边的",
+          "words": [
+            {
+              "id": "entry-9d447dab-1bee-5ad8-8954-6932a53e9002",
+              "mon": "ᠠᠷᠤᠳᠠᠬᠢ",
+              "tr": "arudaki",
+              "cyr": "ардах",
+              "ipa": "ɑrdɑ̆x"
+            }
+          ]
+        },
+        {
+          "role": "方位",
+          "zh": "靠后",
+          "words": [
+            {
+              "id": "entry-f9696110-9364-52a4-93c8-b943d5d67650",
+              "mon": "ᠠᠷᠤᠨᠲᠠᠢᠭᠤᠷ",
+              "tr": "aruntaiGur",
+              "cyr": "арантаагуур",
+              "ipa": "ɑrɑ̆ntæːgʊːr"
+            }
+          ]
+        },
+        {
+          "role": "方向",
+          "zh": "向后",
+          "words": [
+            {
+              "id": "entry-83a48969-8263-59a5-a5b2-c737af374d61",
+              "mon": "ᠠᠷᠤᠨᠰᠢ",
+              "tr": "arunsi",
+              "cyr": "аранш",
+              "ipa": "ɑrɑ̆nʃ"
+            },
+            {
+              "id": "entry-a1-supplement-a1-039-1",
+              "mon": "ᠠᠷᠤᠭᠰᠢ",
+              "tr": "aruGsi",
+              "cyr": "арагш",
+              "ipa": "ɑrɑ̆gʃ"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "root_zh": "后（时间）",
       "root_en": "After / Later",
       "forms": [
         {
-          "role": "基本",
+          "role": "时位",
           "zh": "后、以后",
           "words": [
             {
@@ -1962,8 +2243,8 @@
           ]
         },
         {
-          "role": "方位",
-          "zh": "晚、迟",
+          "role": "其他形式",
+          "zh": "晚、迟；后进的",
           "words": [
             {
               "id": "entry-91520554-5410-5d5f-b19d-f15617321615",
@@ -1971,13 +2252,7 @@
               "tr": "qojid",
               "cyr": "хожид",
               "ipa": "xɔdʒɪd"
-            }
-          ]
-        },
-        {
-          "role": "补充",
-          "zh": "后进的",
-          "words": [
+            },
             {
               "id": "entry-241b5d65-0e6c-52ee-8fad-d3d31a044cbb",
               "mon": "ᠬᠣᠵᠢᠭᠳᠠᠩᠭᠤᠢ",
@@ -1986,6 +2261,80 @@
               "ipa": "xɔdʒɪgdɔ̆ŋgʊɪ"
             }
           ]
+        }
+      ]
+    }
+  ],
+  "locative_rules": [
+    {
+      "type_zh": "名词型时位词",
+      "type_en": "Nominal Locatives",
+      "rows": [
+        {
+          "role_zh": "时位",
+          "role_en": "Base",
+          "affixes": [
+            "᠊ᠨ᠎ᠠ",
+            "᠊ᠷ᠎ᠠ",
+            "᠊ᠳᠠ"
+          ],
+          "tr": "-n_a · -r_a · -da"
+        },
+        {
+          "role_zh": "处位",
+          "role_en": "Location",
+          "affixes": [
+            "᠊ᠲᠠᠢ"
+          ],
+          "tr": "-tai / -tei"
+        }
+      ]
+    },
+    {
+      "type_zh": "形容词型时位词",
+      "type_en": "Adjectival Locatives",
+      "rows": [
+        {
+          "role_zh": "部位",
+          "role_en": "Part",
+          "affixes": [
+            "᠊ᠲᠤ"
+          ],
+          "tr": "-tu / -tU (-du / -dU)"
+        },
+        {
+          "role_zh": "属位",
+          "role_en": "Attributive",
+          "affixes": [
+            "᠊ᠬᠢ",
+            "᠊ᠳᠠᠬᠢ"
+          ],
+          "tr": "-ki · -daki / -deki"
+        }
+      ]
+    },
+    {
+      "type_zh": "副词型时位词",
+      "type_en": "Adverbial Locatives",
+      "rows": [
+        {
+          "role_zh": "方位",
+          "role_en": "Proximity",
+          "affixes": [
+            "᠊ᠭᠤᠷ",
+            "᠊ᠭᠦᠷ"
+          ],
+          "tr": "-Gur / -gUr"
+        },
+        {
+          "role_zh": "方向",
+          "role_en": "Direction",
+          "affixes": [
+            "᠊ᠰᠢ",
+            "᠊ᠭ᠋ᠰᠢ",
+            "᠊ᠭᠰᠢ"
+          ],
+          "tr": "-si · -Gsi / -gsi"
         }
       ]
     }

@@ -18,9 +18,9 @@ import java.util.List;
 
 /** High-speed vertical Mongolian + CJK view with kinsoku line-breaking, vertical punctuation, and editorial accents. */
 public final class VerticalTextView extends View {
-    private static final String OPEN_BRACKETS = "(（〔【〈《「『［｛";
-    private static final String CLOSE_BRACKETS = ")）〕】〉》」』］｝";
-    private static final String NO_COL_START = "，、。：；！？)）〕】〉》」』］｝,.;:!?";
+    private static final String OPEN_BRACKETS = "(（〔【〈《「『“‘［｛";
+    private static final String CLOSE_BRACKETS = ")）〕】〉》」』”’］｝";
+    private static final String NO_COL_START = "，、。：；！？)）〕】〉》」』”’］｝,.;:!?";
     private static final String PAUSE_PUNCT = "，、。";
     private static final String VERT_PAUSE =  "︐︑︒";
     private static final String UPRIGHT_PUNCT = "：；！？◇";
@@ -160,7 +160,7 @@ public final class VerticalTextView extends View {
     }
 
     public VerticalTextView(Context context, String text, int sizeSp, int heightDp, boolean highlightSyntax) {
-        this(context, text, sizeSp, heightDp, highlightSyntax, 12f, highlightSyntax ? 11.5f : 10f, 0, 0f);
+        this(context, text, sizeSp, heightDp, highlightSyntax, 12f, highlightSyntax ? 13.5f : 10f, 0, 0f);
     }
 
     /** Creates a compact, balanced-column vertical Mongolian rail for list and detail headers. */
@@ -175,6 +175,7 @@ public final class VerticalTextView extends View {
         source = text;
         textSizePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, getResources().getDisplayMetrics());
         paint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+        paint.setTypeface(UiTheme.cjk(context));
         paint.setTextSize(textSizePx);
         paint.setColor(UiTheme.colors(getContext()).INK);
 
@@ -189,9 +190,10 @@ public final class VerticalTextView extends View {
         float circleBaseline = -cFm.ascent;
         float circleUprightH = Math.max(textSizePx, cFm.descent - cFm.ascent);
 
-        Paint.FontMetrics fm = paint.getFontMetrics();
-        baselineOffset = -fm.ascent;
-        uprightHeight = Math.max(textSizePx, fm.descent - fm.ascent);
+        // Calibrated to Source Han Serif CN's OS/2 ideographic em-box (asc 0.880, desc -0.120)
+        // instead of its tall 1.437em horizontal hhea line box, preserving crisp vertical rhythm.
+        uprightHeight = textSizePx * 1.12f;
+        baselineOffset = textSizePx * 0.94f;
         useVertPunct = paint.hasGlyph("\uFE10") && paint.hasGlyph("\uFE12");
 
         float density = getResources().getDisplayMetrics().density;
@@ -539,8 +541,8 @@ public final class VerticalTextView extends View {
         if (text.length() == 1) {
             char ch = text.charAt(0);
             if (ch == ';') return "；";
-            String horizontal = "()（）〔〕【】〈〉《》「」『』［］｛｝";
-            String vertical =   "︵︶︵︶︹︺︻︼︿﹀︽︾﹁﹂﹃﹄﹇﹈︷︸";
+            String horizontal = "()（）〔〕【】〈〉《》「」『』“”‘’［］｛｝";
+            String vertical =   "︵︶︵︶︹︺︻︼︿﹀︽︾﹁﹂﹃﹄﹁﹂﹃﹄﹇﹈︷︸";
             int index = horizontal.indexOf(ch);
             if (index >= 0) return String.valueOf(vertical.charAt(index));
             if (useVertPunct) {
@@ -553,7 +555,7 @@ public final class VerticalTextView extends View {
 
     static boolean isSideways(int cp) {
         if (cp == ';' || cp == '◇') return false;
-        if (DictionaryFont.isCircledSense(cp) || (cp >= 0x2460 && cp <= 0x24ff) || "()（）〔〕【】〈〉《》「」『』［］｛｝".indexOf(cp) >= 0) return false;
+        if (DictionaryFont.isCircledSense(cp) || (cp >= 0x2460 && cp <= 0x24ff) || "()（）〔〕【】〈〉《》「」『』“”‘’［］｛｝".indexOf(cp) >= 0) return false;
         return (cp >= 0x1800 && cp <= 0x18af) || cp == 0x202f || cp == 0x200d || cp == 0x200c
                 || (cp < 0x2e80 && !Character.isWhitespace(cp));
     }
@@ -1040,7 +1042,7 @@ public final class VerticalTextView extends View {
         if (hasInlineLinks && linkLinePaint == null) {
             linkLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             linkLinePaint.setColor(inkColor);
-            linkLinePaint.setStrokeWidth(1.25f * density);
+            linkLinePaint.setStrokeWidth(1.35f * density);
         }
         InlineLink activeRuleLink = null;
         float ruleColX = 0f, ruleLx = 0f, ruleT = 0f, ruleB = 0f;
@@ -1070,7 +1072,7 @@ public final class VerticalTextView extends View {
                 canvas.restore();
             } else {
                 paint.setColor(drawColor);
-                paint.setFakeBoldText(piece.bold || isLink);
+                paint.setTypeface(piece.bold ? UiTheme.cjkBold(getContext()) : UiTheme.cjk(getContext()));
                 canvas.drawText(piece.display, px + piece.drawDx, py + piece.drawDy, paint);
             }
             if (isLink) {
@@ -1101,7 +1103,7 @@ public final class VerticalTextView extends View {
         if (activeRuleLink != null) {
             canvas.drawLine(ruleLx, ruleT + density, ruleLx, ruleB - density, linkLinePaint);
         }
-        paint.setFakeBoldText(false);
+        paint.setTypeface(UiTheme.cjk(getContext()));
         paint.setColor(UiTheme.colors(getContext()).INK);
         mongolPaint.setColor(UiTheme.colors(getContext()).INK);
     }

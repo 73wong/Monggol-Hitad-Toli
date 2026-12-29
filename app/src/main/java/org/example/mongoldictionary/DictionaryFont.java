@@ -75,12 +75,15 @@ final class DictionaryFont {
             if (highlightTextColor != 0) {
                 result.setSpan(new ForegroundColorSpan(highlightTextColor), matchStart, matchEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
-            // Bold only non-Mongolian matched segments so custom MongolianBaiti glyphs stay unaffected.
+            // Bold only non-Mongolian matched segments; use true Source Han Serif CN SemiBold for CJK.
             for (int i = matchStart; i < matchEnd;) {
-                if (part(text.charAt(i))) { i++; continue; }
+                char c = text.charAt(i);
+                if (part(c)) { i++; continue; }
+                boolean cjk = c >= '\u2e80';
                 int start = i++;
-                while (i < matchEnd && !part(text.charAt(i))) i++;
-                result.setSpan(new StyleSpan(Typeface.BOLD), start, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                while (i < matchEnd && !part(text.charAt(i)) && ((text.charAt(i) >= '\u2e80') == cjk)) i++;
+                result.setSpan(cjk ? UiTheme.cjkBoldSpan(context) : new StyleSpan(Typeface.BOLD),
+                        start, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }
         return result;

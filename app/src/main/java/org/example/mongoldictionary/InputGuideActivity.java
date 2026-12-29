@@ -6,15 +6,14 @@ import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
 import org.json.*;
 
-/** Borderless Swiss-editorial transliteration and search reference guide. */
+/** Swiss International Monochrome transliteration and search specimen guide. */
 public class InputGuideActivity extends Activity {
-    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface SANS_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private LinearLayout body;
     private ScrollView scroll;
     private String language;
@@ -27,18 +26,15 @@ public class InputGuideActivity extends Activity {
         UiTheme.Palette c = UiTheme.colors(this);
         TextView h = new TextView(this);
         h.setText(title);
-        h.setTextSize(15.5f);
-        h.setTypeface(MEDIUM);
-        h.setLetterSpacing(0.02f);
+        h.setTextSize(17f);
+        h.setTypeface(UiTheme.cjkBold(this));
         h.setTextColor(c.INK);
-        h.setPadding(0, first ? dp(10) : dp(24), 0, dp(8));
+        h.setPadding(0, first ? dp(10) : dp(28), 0, dp(8));
         body.addView(h, new LinearLayout.LayoutParams(-1, -2));
 
-        View rule = new View(this);
-        rule.setBackgroundColor(c.BORDER_STRONG);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(1));
-        rlp.bottomMargin = dp(8);
-        body.addView(rule, rlp);
+        View rule = UiTheme.rule(this, 1.5f, c.BORDER_STRONG);
+        ((LinearLayout.LayoutParams) rule.getLayoutParams()).bottomMargin = dp(10);
+        body.addView(rule);
     }
 
     private void addEditorialSection(JSONObject section, boolean first) throws JSONException {
@@ -52,7 +48,7 @@ public class InputGuideActivity extends Activity {
 
             SpannableStringBuilder sb = new SpannableStringBuilder();
             sb.append(lead);
-            sb.setSpan(new StyleSpan(Typeface.BOLD), 0, lead.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(UiTheme.cjkBoldSpan(this), 0, lead.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.setSpan(new ForegroundColorSpan(c.INK), 0, lead.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sb.append(language.equals("en") ? "  " : "　");
             int descStart = sb.length();
@@ -61,10 +57,11 @@ public class InputGuideActivity extends Activity {
 
             TextView line = new TextView(this);
             line.setText(sb);
-            line.setTextSize(14f);
+            line.setTextSize(14.5f);
+            line.setTypeface(UiTheme.cjk(this));
             line.setTextIsSelectable(true);
-            line.setLineSpacing(0, 1.48f);
-            line.setPadding(0, dp(4), 0, dp(8));
+            line.setLineSpacing(0, 1.56f);
+            line.setPadding(0, dp(4), 0, dp(10));
             body.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
     }
@@ -78,30 +75,31 @@ public class InputGuideActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(9), 0, dp(9));
+            row.setPadding(0, dp(12), 0, dp(12));
 
             TextView sym = new TextView(this);
             sym.setText(m.getString("sym"));
-            sym.setTextSize(15.5f);
+            sym.setTextSize(16.5f);
             sym.setTypeface(Typeface.MONOSPACE);
             sym.setTextColor(c.INK);
             sym.setGravity(Gravity.START);
-            row.addView(sym, new LinearLayout.LayoutParams(dp(44), -2));
+            row.addView(sym, new LinearLayout.LayoutParams(dp(48), -2));
 
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             TextView label = new TextView(this);
             label.setText(m.getString("title_" + language));
-            label.setTextSize(13.5f);
-            label.setTypeface(MEDIUM);
+            label.setTextSize(14.5f);
+            label.setTypeface(UiTheme.cjkBold(this));
             label.setTextColor(c.INK);
             col.addView(label);
             TextView desc = new TextView(this);
             desc.setText(m.getString(language));
-            desc.setTextSize(13f);
-            desc.setLineSpacing(0, 1.38f);
+            desc.setTextSize(13.5f);
+            desc.setTypeface(UiTheme.cjk(this));
+            desc.setLineSpacing(0, 1.44f);
             desc.setTextColor(c.INK_SECONDARY);
-            desc.setPadding(0, dp(2), 0, 0);
+            desc.setPadding(0, dp(3), 0, 0);
             col.addView(desc);
 
             row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
@@ -113,47 +111,54 @@ public class InputGuideActivity extends Activity {
         UiTheme.Palette c = UiTheme.colors(this);
         addSectionHeading(group.getString("title_" + language), false);
 
+        LinearLayout table = new LinearLayout(this);
+        table.setOrientation(LinearLayout.VERTICAL);
+        table.setBackground(UiTheme.card(this, c.SURFACE, c.BORDER, 12));
+        UiTheme.clipRounded(table, 12);
+
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(0, dp(4), 0, dp(7));
-        head.addView(colHeader(tr("蒙古文字", "Script")), new LinearLayout.LayoutParams(0, -2, 1.15f));
-        head.addView(colHeader(tr("阿尔泰转写", "Altaic")), new LinearLayout.LayoutParams(0, -2, 1f));
-        head.addView(colHeader(tr("栗林均转写", "Kuribayashi")), new LinearLayout.LayoutParams(0, -2, 1f));
-        body.addView(head, new LinearLayout.LayoutParams(-1, -2));
-        body.addView(UiTheme.hairline(this));
+        head.setPadding(dp(8), dp(11), dp(8), dp(11));
+        head.setBackgroundColor(c.SURFACE_SUBTLE);
+        head.addView(colHeader(tr("蒙古文字", "SCRIPT")), new LinearLayout.LayoutParams(0, -2, 1.2f));
+        head.addView(colHeader(tr("阿尔泰转写", "ALTAIC")), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(colHeader(tr("栗林均转写", "KURIBAYASHI")), new LinearLayout.LayoutParams(0, -2, 1f));
+        table.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        table.addView(UiTheme.hairline(this));
 
         JSONArray rows = group.getJSONArray("rows");
         for (int i = 0; i < rows.length(); i++) {
-            if (i > 0) body.addView(UiTheme.hairline(this));
+            if (i > 0) table.addView(UiTheme.hairline(this));
             JSONObject r = rows.getJSONObject(i);
 
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(dp(40));
-            row.setPadding(0, dp(6), 0, dp(6));
+            row.setMinimumHeight(dp(48));
+            row.setPadding(dp(8), dp(8), dp(8), dp(8));
 
             String mon = r.getString("mon");
             String note = r.optString("note_" + language, "");
             LinearLayout monCell = new LinearLayout(this);
             monCell.setOrientation(LinearLayout.HORIZONTAL);
             monCell.setGravity(Gravity.CENTER);
-            VerticalTextView vtv = VerticalTextView.createHeadRail(this, mon, 23, 38, 1, 2f, 2f, 0.3f)
+            VerticalTextView vtv = VerticalTextView.createHeadRail(this, mon, 26, 44, 1, 2f, 2f, 0.3f)
                     .setInteractive(false)
                     .setCenterVertically(true);
             monCell.addView(vtv);
             if (!note.isEmpty()) {
                 TextView tag = new TextView(this);
                 tag.setText(note);
-                tag.setTextSize(11);
+                tag.setTextSize(11.5f);
+                tag.setTypeface(UiTheme.cjk(this));
                 tag.setTextColor(c.INK_MUTED);
-                tag.setPaddingRelative(dp(6), 0, 0, 0);
+                tag.setPaddingRelative(dp(7), 0, 0, 0);
                 monCell.addView(tag);
             }
-            row.addView(monCell, new LinearLayout.LayoutParams(0, -2, 1.15f));
+            row.addView(monCell, new LinearLayout.LayoutParams(0, -2, 1.2f));
 
             TextView alt = new TextView(this);
             alt.setText(r.getString("altaic"));
-            alt.setTextSize(17f);
+            alt.setTextSize(18f);
             alt.setTypeface(UiTheme.serif(this));
             alt.setTextColor(c.INK);
             alt.setGravity(Gravity.CENTER);
@@ -161,23 +166,27 @@ public class InputGuideActivity extends Activity {
 
             TextView kuri = new TextView(this);
             kuri.setText(r.getString("kuri"));
-            kuri.setTextSize(14.5f);
+            kuri.setTextSize(14f);
             kuri.setTypeface(Typeface.MONOSPACE);
             kuri.setTextColor(c.INK_SECONDARY);
             kuri.setGravity(Gravity.CENTER);
             row.addView(kuri, new LinearLayout.LayoutParams(0, -2, 1f));
 
-            body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            table.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
+
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(-1, -2);
+        tLp.topMargin = dp(2);
+        body.addView(table, tLp);
     }
 
     private TextView colHeader(String label) {
         TextView t = new TextView(this);
         t.setText(label);
         t.setTextSize(11.5f);
-        t.setTypeface(MEDIUM);
-        t.setLetterSpacing(0.03f);
-        t.setTextColor(UiTheme.colors(this).INK_MUTED);
+        t.setTypeface(SANS_MEDIUM);
+        t.setLetterSpacing(0.05f);
+        t.setTextColor(UiTheme.colors(this).INK_SECONDARY);
         t.setGravity(Gravity.CENTER);
         return t;
     }
@@ -212,21 +221,21 @@ public class InputGuideActivity extends Activity {
 
         LinearLayout topBar = new LinearLayout(this);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(topBar, new LinearLayout.LayoutParams(-1, dp(50)));
+        root.addView(topBar, new LinearLayout.LayoutParams(-1, dp(52)));
         ImageButton back = UiTheme.backButton(this, tr("返回", "Back"), this::finish);
         back.setPaddingRelative(0, 0, dp(16), 0);
         topBar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
         TextView barTitle = new TextView(this);
         barTitle.setText(tr("转写与检索指南", "Transliteration & search guide"));
-        barTitle.setTextSize(19);
-        barTitle.setTypeface(MEDIUM);
+        barTitle.setTextSize(20f);
+        barTitle.setTypeface(UiTheme.cjkBold(this));
         barTitle.setTextColor(c.INK);
         topBar.addView(barTitle, new LinearLayout.LayoutParams(0, -2, 1));
 
         scroll = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, dp(2), 0, dp(32));
+        body.setPadding(0, dp(4), 0, dp(36));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -247,6 +256,7 @@ public class InputGuideActivity extends Activity {
             TextView err = new TextView(this);
             err.setText(tr("指南暂时无法读取。", "Could not load the guide."));
             err.setTextSize(15);
+            err.setTypeface(UiTheme.cjk(this));
             err.setTextColor(c.INK_SECONDARY);
             body.addView(err);
         }

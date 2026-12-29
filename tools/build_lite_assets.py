@@ -12,7 +12,9 @@ OUTPUT = ROOT/'app/build/lite-assets'
 RUNTIME_FILES = (
     'ui-en.json', 'input-guide.json', 'appendix.json', 'import-compat.json',
     'fonts/CharisSIL-Regular.ttf', 'fonts/CircledNumbers.otf',
-    'fonts/MongolianBaiti.ttf', 'fonts/LICENSE',
+    'fonts/MongolianBaiti.ttf',
+    'fonts/SourceHanSerifCN-Medium.otf', 'fonts/SourceHanSerifCN-Bold.otf',
+    'fonts/LICENSE',
     *(f'appendix-strokes/stroke_{i:02d}.png' for i in range(1, 35)),
 )
 

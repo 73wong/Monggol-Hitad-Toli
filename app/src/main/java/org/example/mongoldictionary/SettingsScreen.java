@@ -20,10 +20,11 @@ final class SettingsScreen extends DictionaryScreen {
 
     SettingsScreen(MainActivity host) { super(host); }
 
-    private TextView label(String text, int size, int color) {
+    private TextView label(String text, float size, int color) {
         TextView t = new TextView(host);
         t.setText(text);
         t.setTextSize(size);
+        t.setTypeface(UiTheme.cjk(host));
         t.setTextColor(color);
         return t;
     }
@@ -31,12 +32,22 @@ final class SettingsScreen extends DictionaryScreen {
     private LinearLayout header(LinearLayout parent, String title, String value) {
         LinearLayout line = new LinearLayout(host);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(3), dp(19), dp(3), dp(8));
-        TextView name = label(title, 13, UiTheme.colors(host).INK_SECONDARY);
+        line.setPadding(dp(3), dp(22), dp(3), dp(8));
+        TextView name = new TextView(host);
+        name.setText(title);
+        name.setTextSize(12f);
+        name.setTextColor(UiTheme.colors(host).INK_MUTED);
         name.setTypeface(MEDIUM);
-        name.setLetterSpacing(0.04f);
+        name.setLetterSpacing(0.08f);
         line.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        if (value != null) line.addView(label(value, 13, UiTheme.colors(host).INK_SECONDARY));
+        if (value != null) {
+            TextView val = new TextView(host);
+            val.setText(value);
+            val.setTextSize(12f);
+            val.setTypeface(Typeface.MONOSPACE);
+            val.setTextColor(UiTheme.colors(host).INK_MUTED);
+            line.addView(val);
+        }
         parent.addView(line, new LinearLayout.LayoutParams(-1, -2));
         return host.cardContainer(parent, 0);
     }
@@ -88,12 +99,12 @@ final class SettingsScreen extends DictionaryScreen {
         LinearLayout line = row(card, url == null ? null : () -> openLink(url), url != null);
         LinearLayout text = new LinearLayout(host);
         text.setOrientation(LinearLayout.VERTICAL);
-        TextView name = label(title, 15, UiTheme.colors(host).INK);
-        name.setTypeface(MEDIUM);
+        TextView name = label(title, 15.5f, UiTheme.colors(host).INK);
+        name.setTypeface(UiTheme.cjkBold(host));
         text.addView(name);
-        TextView detail = label(note, 13, UiTheme.colors(host).INK_SECONDARY);
+        TextView detail = label(note, 13.5f, UiTheme.colors(host).INK_SECONDARY);
         detail.setPadding(0, dp(4), 0, 0);
-        detail.setLineSpacing(dp(2), 1);
+        detail.setLineSpacing(0, 1.42f);
         text.addView(detail);
         line.addView(text, 0, new LinearLayout.LayoutParams(0, -2, 1));
     }
@@ -114,8 +125,8 @@ final class SettingsScreen extends DictionaryScreen {
         ImageButton back = UiTheme.backButton(host, tr("返回"), host::closeSettings);
         back.setPaddingRelative(0, 0, dp(16), 0);
         bar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        TextView title = label(tr("设置"), 19, colors.INK);
-        title.setTypeface(MEDIUM);
+        TextView title = label(tr("设置"), 20f, colors.INK);
+        title.setTypeface(UiTheme.cjkBold(host));
         title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         title.setPadding(0, dp(8), 0, dp(8));
         bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
@@ -183,8 +194,8 @@ final class SettingsScreen extends DictionaryScreen {
         LinearLayout list = sheet.content;
         LinearLayout bar = new LinearLayout(host);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = label(tr("数据来源与致谢"), 20, UiTheme.colors(host).INK);
-        title.setTypeface(MEDIUM);
+        TextView title = label(tr("数据来源与致谢"), 20f, UiTheme.colors(host).INK);
+        title.setTypeface(UiTheme.cjkBold(host));
         bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         ImageButton close = new ImageButton(host, null, 0);
         close.setScaleType(ImageView.ScaleType.CENTER);

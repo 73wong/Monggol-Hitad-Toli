@@ -13,6 +13,7 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.*;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -21,16 +22,19 @@ import java.util.Iterator;
 import java.util.Map;
 import org.json.*;
 
-/** Scalable two-level Swiss-editorial dictionary appendix: directory index -> full-screen topic sub-pages. */
+/** Swiss International Monochrome dictionary appendix: unified cards, exact back-stack return, and p.1574-1576 fidelity. */
 public class AppendixActivity extends Activity {
     public static final String EXTRA_TAB = "tab";
     public static final String EXTRA_STROKE_ID = "stroke_id";
+    public static final String EXTRA_SCROLL_Y = "scroll_y";
+    public static final String EXTRA_OPENED_DIRECTLY = "opened_directly";
+    public static final int SECTION_NONE = -2;
     public static final int SECTION_INDEX = -1;
     public static final int TAB_STROKES = 0;
     public static final int TAB_SYMBOLS = 1;
     public static final int TAB_LOCATIVES = 2;
 
-    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface SANS_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static JSONObject cachedAppendixData;
     private static Map<String, String> cachedEntryToStroke;
     private static final Map<String, Bitmap> STROKE_BITMAPS = new HashMap<>();
@@ -96,6 +100,9 @@ public class AppendixActivity extends Activity {
         if (entryId == null || entryId.isEmpty()) return;
         Intent intent = new Intent(this, MainActivity.class)
                 .putExtra("open_entry_id", entryId)
+                .putExtra("return_appendix_tab", activeSection)
+                .putExtra("return_appendix_scroll", scroll == null ? 0 : scroll.getScrollY())
+                .putExtra("return_appendix_direct", openedDirectly)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(intent);
         finish();
@@ -125,13 +132,17 @@ public class AppendixActivity extends Activity {
             focusStrokeId = state.getString("focusStrokeId");
             savedY = state.getInt("scrollY", 0);
         } else {
-            focusStrokeId = getIntent().getStringExtra(EXTRA_STROKE_ID);
+            Intent in = getIntent();
+            focusStrokeId = in.getStringExtra(EXTRA_STROKE_ID);
+            savedY = in.getIntExtra(EXTRA_SCROLL_Y, 0);
             if (focusStrokeId != null && !focusStrokeId.isEmpty()) {
                 activeSection = TAB_STROKES;
                 openedDirectly = true;
-            } else if (getIntent().hasExtra(EXTRA_TAB)) {
-                activeSection = getIntent().getIntExtra(EXTRA_TAB, SECTION_INDEX);
-                openedDirectly = activeSection != SECTION_INDEX;
+            } else if (in.hasExtra(EXTRA_TAB)) {
+                activeSection = in.getIntExtra(EXTRA_TAB, SECTION_INDEX);
+                openedDirectly = in.hasExtra(EXTRA_OPENED_DIRECTLY)
+                        ? in.getBooleanExtra(EXTRA_OPENED_DIRECTLY, false)
+                        : activeSection != SECTION_INDEX;
             } else {
                 activeSection = SECTION_INDEX;
                 openedDirectly = false;
@@ -166,25 +177,25 @@ public class AppendixActivity extends Activity {
         FrameLayout host = new FrameLayout(this);
         host.setBackgroundColor(c.BG);
         LinearLayout root = UiTheme.wrapResponsive(this, host);
-        root.setPadding(dp(20), dp(10), dp(20), dp(10));
+        root.setPadding(dp(18), dp(10), dp(18), dp(10));
         setContentView(host);
 
         LinearLayout topBar = new LinearLayout(this);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(topBar, new LinearLayout.LayoutParams(-1, dp(50)));
+        root.addView(topBar, new LinearLayout.LayoutParams(-1, dp(52)));
         ImageButton back = UiTheme.backButton(this, tr("返回", "Back"), this::handleBack);
         back.setPaddingRelative(0, 0, dp(16), 0);
         topBar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
         barTitle = new TextView(this);
-        barTitle.setTextSize(19);
-        barTitle.setTypeface(MEDIUM);
+        barTitle.setTextSize(20f);
+        barTitle.setTypeface(UiTheme.cjkBold(this));
         barTitle.setTextColor(c.INK);
         topBar.addView(barTitle, new LinearLayout.LayoutParams(0, -2, 1));
 
         scroll = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, dp(2), 0, dp(32));
+        body.setPadding(0, dp(4), 0, dp(36));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -192,7 +203,12 @@ public class AppendixActivity extends Activity {
         if (savedY > 0 && focusRowView == null) {
             final int y = savedY;
             savedY = 0;
-            scroll.post(() -> scroll.scrollTo(0, y));
+            scroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                @Override public void onGlobalLayout() {
+                    scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                    scroll.scrollTo(0, y);
+                }
+            });
         }
     }
 
@@ -203,33 +219,34 @@ public class AppendixActivity extends Activity {
         return tr("词典附录", "Dictionary Appendix");
     }
 
-    private void addEditorialHeading(String title, boolean first) {
+    private void addEditorialHeading(String title, String trailingMeta, boolean first) {
         UiTheme.Palette c = UiTheme.colors(this);
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.BOTTOM);
+        header.setPadding(dp(2), first ? dp(8) : dp(26), dp(2), dp(8));
+
         TextView h = new TextView(this);
         h.setText(title);
-        h.setTextSize(15f);
-        h.setTypeface(MEDIUM);
-        h.setLetterSpacing(0.02f);
+        h.setTextSize(17f);
+        h.setTypeface(UiTheme.cjkBold(this));
         h.setTextColor(c.INK);
-        h.setPadding(0, first ? dp(8) : dp(22), 0, dp(7));
-        body.addView(h, new LinearLayout.LayoutParams(-1, -2));
+        header.addView(h, new LinearLayout.LayoutParams(0, -2, 1));
 
-        View rule = new View(this);
-        rule.setBackgroundColor(c.BORDER_STRONG);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(1));
-        rlp.bottomMargin = dp(4);
-        body.addView(rule, rlp);
-    }
+        if (trailingMeta != null && !trailingMeta.isEmpty()) {
+            TextView m = new TextView(this);
+            m.setText(trailingMeta);
+            m.setTextSize(11.5f);
+            m.setTypeface(Typeface.MONOSPACE);
+            m.setTextColor(c.INK_MUTED);
+            m.setPaddingRelative(dp(8), 0, 0, dp(2));
+            header.addView(m);
+        }
+        body.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
-    private void addSubNote(String note) {
-        UiTheme.Palette c = UiTheme.colors(this);
-        TextView s = new TextView(this);
-        s.setText(note);
-        s.setTextSize(12.5f);
-        s.setTextColor(c.INK_MUTED);
-        s.setLineSpacing(0, 1.35f);
-        s.setPadding(0, dp(4), 0, dp(10));
-        body.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        View rule = UiTheme.rule(this, 1.5f, c.BORDER_STRONG);
+        ((LinearLayout.LayoutParams) rule.getLayoutParams()).bottomMargin = dp(8);
+        body.addView(rule);
     }
 
     private void renderSection() {
@@ -240,6 +257,7 @@ public class AppendixActivity extends Activity {
             TextView err = new TextView(this);
             err.setText(tr("附录数据暂时无法读取。", "Could not load appendix data."));
             err.setTextSize(15);
+            err.setTypeface(UiTheme.cjk(this));
             err.setTextColor(UiTheme.colors(this).INK_SECONDARY);
             body.addView(err);
             return;
@@ -253,12 +271,13 @@ public class AppendixActivity extends Activity {
             TextView err = new TextView(this);
             err.setText(tr("附录渲染异常。", "Failed to display appendix."));
             err.setTextSize(15);
+            err.setTypeface(UiTheme.cjk(this));
             err.setTextColor(UiTheme.colors(this).INK_SECONDARY);
             body.addView(err);
         }
     }
 
-    /** Scalable directory landing page: supports any number of future appendix modules cleanly. */
+    /** Unified Swiss directory card matching Settings & Locatives surface geometry. */
     private void renderDirectory() throws JSONException {
         UiTheme.Palette c = UiTheme.colors(this);
         int strokeCount = appendixData.getJSONArray("strokes").length();
@@ -268,41 +287,38 @@ public class AppendixActivity extends Activity {
                 + appendixData.getJSONArray("register").length()
                 + appendixData.getJSONArray("domains").length();
 
-        View topRule = new View(this);
-        topRule.setBackgroundColor(c.BORDER_STRONG);
-        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(-1, dp(1));
-        trLp.topMargin = dp(8);
-        body.addView(topRule, trLp);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiTheme.card(this, c.SURFACE, c.BORDER, UiTheme.RADIUS_CARD));
+        UiTheme.clipRounded(card, UiTheme.RADIUS_CARD);
 
-        addDirectoryRow(
-            TAB_STROKES,
-            tr("蒙古文基本笔画", "Basic Strokes"),
-            tr("传统蒙文笔画名称、西里尔与音标及例字图解", "Stroke names, Cyrillic, IPA, and illustrated plates"),
-            tr(strokeCount + " 项", String.valueOf(strokeCount))
-        );
-        body.addView(UiTheme.hairline(this));
-        addDirectoryRow(
-            TAB_SYMBOLS,
-            tr("词典符号与略语", "Symbols & Labels"),
-            tr("结构符号、词类、语体地区与学科略语速查", "Structural notation, POS, register, and domain tags"),
-            tr(abbrCount + " 项", String.valueOf(abbrCount))
-        );
-        body.addView(UiTheme.hairline(this));
-        addDirectoryRow(
-            TAB_LOCATIVES,
-            tr("时位词派生表", "Locative Paradigms"),
-            tr("方位与时间词根派生对照，含转写、西里尔与音标", "Spatial & temporal root derivations with Cyrillic and IPA"),
-            tr(locCount + " 组", String.valueOf(locCount))
-        );
-        body.addView(UiTheme.hairline(this));
+        addDirectoryRow(card, TAB_STROKES, "01", "ᠵᠢᠷᠤᠯᠭ᠎ᠠ",
+                tr("蒙古文基本笔画", "Basic Strokes"),
+                tr("34 项传统蒙文笔画名称、西里尔与音标", "34 traditional stroke names, Cyrillic and IPA"),
+                String.valueOf(strokeCount));
+        card.addView(UiTheme.hairline(this));
+        addDirectoryRow(card, TAB_SYMBOLS, "02", "ᠲᠡᠮᠳᠡᠭ",
+                tr("词典符号与略语", "Symbols & Labels"),
+                tr("结构符号、词类、语体地区与学科略语", "Notation, POS, register, and domain tags"),
+                String.valueOf(abbrCount));
+        card.addView(UiTheme.hairline(this));
+        addDirectoryRow(card, TAB_LOCATIVES, "03", "ᠪᠠᠢᠷᠢ",
+                tr("时位词派生表", "Locative Paradigms"),
+                tr("词缀变化规律与方位时间词根派生矩阵", "Suffix rules & spatial/temporal derivation matrix"),
+                String.valueOf(locCount));
+
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(-1, -2);
+        cLp.topMargin = dp(8);
+        body.addView(card, cLp);
     }
 
-    private void addDirectoryRow(final int targetSection, String title, String subtitle, String badge) {
+    private void addDirectoryRow(LinearLayout parent, final int targetSection, String indexCode, String monEmblem,
+                                 String title, String subtitle, String countText) {
         UiTheme.Palette c = UiTheme.colors(this);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(16), 0, dp(16));
+        row.setPadding(dp(14), dp(18), dp(14), dp(18));
         row.setBackground(UiTheme.rippleGhost(this, 0));
         row.setClickable(true);
         row.setFocusable(true);
@@ -314,30 +330,54 @@ public class AppendixActivity extends Activity {
             scroll.scrollTo(0, 0);
         });
 
+        FrameLayout emblemBox = new FrameLayout(this);
+        VerticalTextView mv = VerticalTextView.createHeadRail(this, monEmblem, 19, 64, 1, 1f, 2f, 0.3f)
+                .setInteractive(false)
+                .setCenterVertically(true);
+        emblemBox.addView(mv, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        row.addView(emblemBox, new LinearLayout.LayoutParams(dp(34), dp(66)));
+
+        View vDiv = new View(this);
+        vDiv.setBackgroundColor(c.HAIRLINE);
+        LinearLayout.LayoutParams vdLp = new LinearLayout.LayoutParams(dp(1), dp(46));
+        vdLp.setMargins(dp(10), 0, dp(14), 0);
+        row.addView(vDiv, vdLp);
+
         LinearLayout textCol = new LinearLayout(this);
         textCol.setOrientation(LinearLayout.VERTICAL);
-        textCol.setPaddingRelative(0, 0, dp(12), 0);
+        textCol.setPaddingRelative(0, 0, dp(10), 0);
+
+        TextView idx = new TextView(this);
+        idx.setText(indexCode);
+        idx.setTextSize(11f);
+        idx.setTypeface(Typeface.MONOSPACE);
+        idx.setLetterSpacing(0.08f);
+        idx.setTextColor(c.INK_MUTED);
+        textCol.addView(idx);
 
         TextView t = new TextView(this);
         t.setText(title);
-        t.setTextSize(16.5f);
-        t.setTypeface(MEDIUM);
+        t.setTextSize(18f);
+        t.setTypeface(UiTheme.cjkBold(this));
         t.setTextColor(c.INK);
+        t.setPadding(0, dp(2), 0, 0);
         textCol.addView(t);
 
         TextView sub = new TextView(this);
         sub.setText(subtitle);
         sub.setTextSize(13f);
-        sub.setLineSpacing(0, 1.32f);
+        sub.setTypeface(UiTheme.cjk(this));
+        sub.setLineSpacing(0, 1.35f);
         sub.setTextColor(c.INK_SECONDARY);
-        sub.setPadding(0, dp(3), 0, 0);
+        sub.setPadding(0, dp(4), 0, 0);
         textCol.addView(sub);
 
         row.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1));
 
         TextView count = new TextView(this);
-        count.setText(badge);
+        count.setText(countText);
         count.setTextSize(12.5f);
+        count.setTypeface(Typeface.MONOSPACE);
         count.setTextColor(c.INK_MUTED);
         count.setPaddingRelative(0, 0, dp(6), 0);
         row.addView(count);
@@ -347,77 +387,82 @@ public class AppendixActivity extends Activity {
         chev.setColorFilter(c.INK_MUTED);
         row.addView(chev, new LinearLayout.LayoutParams(dp(16), dp(16)));
 
-        body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
+    /** Unified full-width Swiss stroke cards: natural left-to-right editorial text | open right Mongolian + diagram. */
     private void renderStrokes() throws JSONException {
         UiTheme.Palette c = UiTheme.colors(this);
-        addSubNote(tr("实心处为该笔画在例字中的位置", "Filled portions mark each stroke"));
-        View topRule = new View(this);
-        topRule.setBackgroundColor(c.BORDER_STRONG);
-        body.addView(topRule, new LinearLayout.LayoutParams(-1, dp(1)));
-
         JSONArray strokes = appendixData.getJSONArray("strokes");
+
         for (int i = 0; i < strokes.length(); i++) {
-            if (i > 0) body.addView(UiTheme.hairline(this));
             JSONObject s = strokes.getJSONObject(i);
             String sid = s.getString("id");
             boolean isFocus = sid.equals(focusStrokeId);
 
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(isFocus ? dp(8) : 0, dp(12), isFocus ? dp(8) : 0, dp(12));
-            if (isFocus) {
-                row.setBackground(UiTheme.rounded(this, c.SURFACE_SUBTLE, 8));
-                focusRowView = row;
-            }
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(isFocus
+                    ? UiTheme.cardStroke(this, c.SURFACE, c.BORDER_STRONG, 1.8f, UiTheme.RADIUS_CARD)
+                    : UiTheme.card(this, c.SURFACE, c.BORDER, UiTheme.RADIUS_CARD));
+            UiTheme.clipRounded(card, UiTheme.RADIUS_CARD);
+            if (isFocus) focusRowView = card;
+
+            LinearLayout mainRow = new LinearLayout(this);
+            mainRow.setOrientation(LinearLayout.HORIZONTAL);
+            mainRow.setGravity(Gravity.CENTER_VERTICAL);
+            mainRow.setPadding(dp(16), dp(14), dp(14), dp(14));
             final String entryId = s.optString("entry_id", "");
             if (!entryId.isEmpty()) {
-                row.setClickable(true);
-                row.setFocusable(true);
-                if (!isFocus) row.setBackground(UiTheme.rippleGhost(this, 0));
-                row.setOnClickListener(v -> openEntry(entryId));
+                mainRow.setBackground(UiTheme.rippleGhost(this, 0));
+                mainRow.setClickable(true);
+                mainRow.setFocusable(true);
+                mainRow.setOnClickListener(v -> openEntry(entryId));
             }
 
-            // Left: index + upright Traditional Mongolian
-            LinearLayout monCol = new LinearLayout(this);
-            monCol.setOrientation(LinearLayout.VERTICAL);
-            monCol.setGravity(Gravity.CENTER);
-            TextView num = new TextView(this);
-            num.setText(String.format("%02d", s.getInt("index")));
-            num.setTextSize(10.5f);
-            num.setTypeface(Typeface.MONOSPACE);
-            num.setTextColor(c.INK_MUTED);
-            num.setPadding(0, 0, 0, dp(3));
-            monCol.addView(num);
-
-            VerticalTextView vtv = VerticalTextView.createHeadRail(this, s.getString("mon"), 20, 102, 2, 2f, 4f, 0.34f)
-                    .setInteractive(false)
-                    .setCenterVertically(true);
-            monCol.addView(vtv);
-            row.addView(monCol, new LinearLayout.LayoutParams(dp(50), -2));
-
-            // Middle: Chinese + Transliteration + Cyrillic & IPA + upright alias
+            // Left: calm editorial text block (index + title on top row -> translit -> Cyrillic · IPA)
             LinearLayout info = new LinearLayout(this);
             info.setOrientation(LinearLayout.VERTICAL);
-            info.setPaddingRelative(dp(10), 0, dp(10), 0);
+            info.setPaddingRelative(0, 0, dp(12), 0);
+
+            LinearLayout titleRow = new LinearLayout(this);
+            titleRow.setOrientation(LinearLayout.HORIZONTAL);
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView num = new TextView(this);
+            num.setText(String.format("%02d", s.getInt("index")));
+            num.setTextSize(11.5f);
+            num.setTypeface(Typeface.MONOSPACE);
+            num.setTextColor(c.INK_MUTED);
+            num.setPaddingRelative(0, dp(1), dp(8), 0);
+            titleRow.addView(num);
 
             TextView title = new TextView(this);
-            title.setText(language.equals("en") ? s.getString("en") + " · " + s.getString("zh") : s.getString("zh"));
-            title.setTextSize(16f);
-            title.setTypeface(MEDIUM);
+            title.setText(language.equals("en") ? s.getString("en") : s.getString("zh"));
+            title.setTextSize(18.5f);
+            title.setTypeface(UiTheme.cjkBold(this));
             title.setTextColor(c.INK);
-            info.addView(title);
+            titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            info.addView(titleRow, new LinearLayout.LayoutParams(-1, -2));
+
+            if (language.equals("en")) {
+                TextView zhSub = new TextView(this);
+                zhSub.setText(s.getString("zh"));
+                zhSub.setTextSize(13.5f);
+                zhSub.setTypeface(UiTheme.cjk(this));
+                zhSub.setTextColor(c.INK_SECONDARY);
+                zhSub.setPadding(0, dp(2), 0, 0);
+                info.addView(zhSub);
+            }
 
             String rawTr = s.optString("tr", "");
             if (!rawTr.isEmpty()) {
                 TextView trView = new TextView(this);
                 trView.setText(TransliterationDisplay.format(this, rawTr));
-                trView.setTextSize(13.5f);
+                trView.setTextSize(15.5f);
                 trView.setTypeface(UiTheme.serif(this));
-                trView.setTextColor(c.INK_SECONDARY);
-                trView.setPadding(0, dp(2), 0, 0);
+                trView.setTextColor(c.INK_BODY);
+                trView.setPadding(0, dp(5), 0, 0);
                 info.addView(trView);
             }
 
@@ -427,12 +472,12 @@ public class AppendixActivity extends Activity {
                 SpannableStringBuilder meta = new SpannableStringBuilder();
                 if (!cyr.isEmpty()) {
                     meta.append(cyr);
-                    meta.setSpan(new ForegroundColorSpan(c.INK_BODY), 0, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    meta.setSpan(new ForegroundColorSpan(c.INK_SECONDARY), 0, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 if (!cyr.isEmpty() && !ipa.isEmpty()) {
                     int sepStart = meta.length();
                     meta.append("  ·  ");
-                    meta.setSpan(new ForegroundColorSpan(c.INK_MUTED), sepStart, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    meta.setSpan(new ForegroundColorSpan(c.INK_FAINT), sepStart, meta.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 if (!ipa.isEmpty()) {
                     int ipaStart = meta.length();
@@ -441,53 +486,34 @@ public class AppendixActivity extends Activity {
                 }
                 TextView metaView = new TextView(this);
                 metaView.setText(meta);
-                metaView.setTextSize(12.5f);
+                metaView.setTextSize(13.5f);
+                metaView.setTypeface(UiTheme.serif(this));
                 metaView.setLineSpacing(0, 1.25f);
                 metaView.setPadding(0, dp(3), 0, 0);
                 info.addView(metaView);
             }
+            mainRow.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
 
-            String alias = s.optString("alias", "");
-            String aliasTr = s.optString("alias_tr", "");
-            if (!alias.isEmpty() || !aliasTr.isEmpty()) {
-                LinearLayout aliasRow = new LinearLayout(this);
-                aliasRow.setOrientation(LinearLayout.HORIZONTAL);
-                aliasRow.setGravity(Gravity.CENTER_VERTICAL);
-                aliasRow.setPadding(0, dp(4), 0, 0);
+            // Right: open unboxed vertical Mongolian word + hairline + subtle diagram directly on card surface
+            LinearLayout rightVisual = new LinearLayout(this);
+            rightVisual.setOrientation(LinearLayout.HORIZONTAL);
+            rightVisual.setGravity(Gravity.CENTER_VERTICAL);
 
-                TextView aliasPrefix = new TextView(this);
-                aliasPrefix.setText(tr("又名 ", "Alt "));
-                aliasPrefix.setTextSize(11.5f);
-                aliasPrefix.setTextColor(c.INK_MUTED);
-                aliasRow.addView(aliasPrefix);
+            FrameLayout monSlot = new FrameLayout(this);
+            VerticalTextView vtv = VerticalTextView.createHeadRail(this, s.getString("mon"), 21, 92, 2, 2f, 4f, 0.34f)
+                    .setInteractive(false)
+                    .setCenterVertically(true);
+            monSlot.addView(vtv, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+            rightVisual.addView(monSlot, new LinearLayout.LayoutParams(dp(44), -2));
 
-                if (!alias.isEmpty()) {
-                    VerticalTextView aliasMon = VerticalTextView.createHeadRail(this, alias, 14, 54, 3, 1f, 3f, 0.3f)
-                            .setInteractive(false)
-                            .setCenterVertically(true);
-                    aliasRow.addView(aliasMon);
-                }
-
-                if (!aliasTr.isEmpty()) {
-                    TextView aliasTrView = new TextView(this);
-                    aliasTrView.setText(TransliterationDisplay.format(this, aliasTr));
-                    aliasTrView.setTextSize(12f);
-                    aliasTrView.setTypeface(UiTheme.serif(this));
-                    aliasTrView.setTextColor(c.INK_MUTED);
-                    aliasTrView.setPaddingRelative(dp(6), 0, 0, 0);
-                    aliasRow.addView(aliasTrView, new LinearLayout.LayoutParams(0, -2, 1));
-                }
-                info.addView(aliasRow, new LinearLayout.LayoutParams(-1, -2));
-            }
-            row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-
-            // Right: clean monochrome stroke illustration
             String imgName = s.optString("image", "");
             if (!imgName.isEmpty()) {
-                FrameLayout plate = new FrameLayout(this);
-                plate.setBackground(UiTheme.rounded(this, c.SURFACE_SUBTLE, 8));
-                plate.setPadding(dp(6), dp(6), dp(6), dp(6));
-                plate.setMinimumHeight(dp(80));
+                View plateDiv = new View(this);
+                plateDiv.setBackgroundColor(c.HAIRLINE);
+                LinearLayout.LayoutParams pdLp = new LinearLayout.LayoutParams(dp(1), dp(62));
+                pdLp.setMargins(dp(8), 0, dp(8), 0);
+                rightVisual.addView(plateDiv, pdLp);
+
                 ImageView iv = new ImageView(this);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 iv.setAdjustViewBounds(true);
@@ -495,26 +521,94 @@ public class AppendixActivity extends Activity {
                 if (bmp != null) {
                     iv.setImageBitmap(bmp);
                     iv.setColorFilter(c.INK, PorterDuff.Mode.SRC_IN);
+                    iv.setAlpha(0.86f);
                 }
-                iv.setMaxWidth(dp(70));
-                iv.setMaxHeight(dp(124));
-                plate.addView(iv, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-                row.addView(plate, new LinearLayout.LayoutParams(dp(82), -2));
+                iv.setMaxWidth(dp(48));
+                iv.setMaxHeight(dp(84));
+                rightVisual.addView(iv, new LinearLayout.LayoutParams(dp(46), dp(84)));
             }
 
-            body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            mainRow.addView(rightVisual, new LinearLayout.LayoutParams(-2, -2));
+            card.addView(mainRow, new LinearLayout.LayoutParams(-1, -2));
+
+            // Optional alias footer: independently clickable to the alias dictionary entry
+            String alias = s.optString("alias", "");
+            String aliasTr = s.optString("alias_tr", "");
+            final String aliasEntryId = s.optString("alias_entry_id", "");
+            if (!alias.isEmpty() || !aliasTr.isEmpty()) {
+                View subRule = UiTheme.hairline(this);
+                ((LinearLayout.LayoutParams) subRule.getLayoutParams()).setMarginStart(dp(16));
+                card.addView(subRule);
+
+                LinearLayout aliasBand = new LinearLayout(this);
+                aliasBand.setOrientation(LinearLayout.HORIZONTAL);
+                aliasBand.setGravity(Gravity.CENTER_VERTICAL);
+                aliasBand.setPadding(dp(16), dp(10), dp(14), dp(10));
+                if (!aliasEntryId.isEmpty()) {
+                    aliasBand.setBackground(UiTheme.rippleGhost(this, 0));
+                    aliasBand.setClickable(true);
+                    aliasBand.setFocusable(true);
+                    aliasBand.setOnClickListener(v -> openEntry(aliasEntryId));
+                }
+
+                TextView aliasLabel = new TextView(this);
+                aliasLabel.setText(tr("又名", "Alt"));
+                aliasLabel.setTextSize(12f);
+                aliasLabel.setTypeface(UiTheme.cjk(this));
+                aliasLabel.setTextColor(c.INK_MUTED);
+                aliasLabel.setPaddingRelative(0, 0, dp(10), 0);
+                aliasBand.addView(aliasLabel);
+
+                if (!aliasTr.isEmpty()) {
+                    TextView aliasTrView = new TextView(this);
+                    aliasTrView.setText(TransliterationDisplay.format(this, aliasTr));
+                    aliasTrView.setTextSize(13.5f);
+                    aliasTrView.setTypeface(UiTheme.serif(this));
+                    aliasTrView.setTextColor(c.INK_BODY);
+                    aliasTrView.setLineSpacing(0, 1.25f);
+                    aliasBand.addView(aliasTrView, new LinearLayout.LayoutParams(0, -2, 1));
+                } else {
+                    aliasBand.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+                }
+
+                if (!alias.isEmpty()) {
+                    VerticalTextView aliasMon = VerticalTextView.createHeadRail(this, alias, 14, 48, 3, 2f, 3f, 0.3f)
+                            .setInteractive(false)
+                            .setCenterVertically(true);
+                    LinearLayout.LayoutParams amLp = new LinearLayout.LayoutParams(-2, -2);
+                    amLp.setMarginStart(dp(8));
+                    aliasBand.addView(aliasMon, amLp);
+                }
+
+                if (!aliasEntryId.isEmpty()) {
+                    ImageView chev = new ImageView(this);
+                    chev.setImageResource(R.drawable.ic_chevron_right);
+                    chev.setColorFilter(c.INK_MUTED);
+                    LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(dp(14), dp(14));
+                    cLp.setMarginStart(dp(6));
+                    aliasBand.addView(chev, cLp);
+                }
+                card.addView(aliasBand, new LinearLayout.LayoutParams(-1, -2));
+            }
+
+            LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
+            cardLp.topMargin = dp(i == 0 ? 6 : 9);
+            body.addView(card, cardLp);
         }
 
         if (focusRowView != null) {
             final View target = focusRowView;
-            scroll.post(() -> {
-                int y = target.getTop();
-                View p = (View) target.getParent();
-                while (p != null && p != body) {
-                    y += p.getTop();
-                    p = (View) p.getParent();
+            scroll.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                @Override public void onGlobalLayout() {
+                    scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                    int y = target.getTop();
+                    View p = (View) target.getParent();
+                    while (p != null && p != body) {
+                        y += p.getTop();
+                        p = (View) p.getParent();
+                    }
+                    scroll.scrollTo(0, Math.max(0, y - dp(16)));
                 }
-                scroll.smoothScrollTo(0, Math.max(0, y - dp(24)));
             });
         }
     }
@@ -522,30 +616,36 @@ public class AppendixActivity extends Activity {
     private void renderSymbols() throws JSONException {
         UiTheme.Palette c = UiTheme.colors(this);
 
-        addEditorialHeading(tr("词典常用符号", "Dictionary Symbols"), true);
         JSONArray syms = appendixData.getJSONArray("symbols");
+        addEditorialHeading(tr("词典常用符号", "Dictionary Symbols"), String.valueOf(syms.length()), true);
+        LinearLayout symCard = new LinearLayout(this);
+        symCard.setOrientation(LinearLayout.VERTICAL);
+        symCard.setBackground(UiTheme.card(this, c.SURFACE, c.BORDER, 12));
+        UiTheme.clipRounded(symCard, 12);
         for (int i = 0; i < syms.length(); i++) {
-            if (i > 0) body.addView(UiTheme.hairline(this));
+            if (i > 0) symCard.addView(UiTheme.hairline(this));
             JSONObject item = syms.getJSONObject(i);
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(10), 0, dp(10));
+            row.setPadding(dp(14), dp(12), dp(14), dp(12));
 
             TextView tag = new TextView(this);
             tag.setText(item.getString("sym"));
-            tag.setTextSize(14f);
-            tag.setTypeface(MEDIUM);
+            tag.setTextSize(15.5f);
+            tag.setTypeface(UiTheme.cjkBold(this));
             tag.setTextColor(c.INK);
-            row.addView(tag, new LinearLayout.LayoutParams(dp(76), -2));
+            row.addView(tag, new LinearLayout.LayoutParams(dp(68), -2));
 
             TextView desc = new TextView(this);
             desc.setText(item.getString(language));
-            desc.setTextSize(14f);
-            desc.setLineSpacing(0, 1.35f);
+            desc.setTextSize(14.5f);
+            desc.setTypeface(UiTheme.cjk(this));
+            desc.setLineSpacing(0, 1.45f);
             desc.setTextColor(c.INK_BODY);
             row.addView(desc, new LinearLayout.LayoutParams(0, -2, 1));
-            body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            symCard.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
+        body.addView(symCard, new LinearLayout.LayoutParams(-1, -2));
 
         addAbbrGrid(tr("一、词类略语", "I. Part-of-Speech Labels"), appendixData.getJSONArray("pos"));
         addAbbrGrid(tr("二、语体与地区略语", "II. Register & Regional Labels"), appendixData.getJSONArray("register"));
@@ -554,61 +654,149 @@ public class AppendixActivity extends Activity {
 
     private void addAbbrGrid(String title, JSONArray items) throws JSONException {
         UiTheme.Palette c = UiTheme.colors(this);
-        addEditorialHeading(title, false);
+        addEditorialHeading(title, String.valueOf(items.length()), false);
+
+        LinearLayout gridCard = new LinearLayout(this);
+        gridCard.setOrientation(LinearLayout.VERTICAL);
+        gridCard.setBackground(UiTheme.card(this, c.SURFACE, c.BORDER, 12));
+        UiTheme.clipRounded(gridCard, 12);
 
         for (int i = 0; i < items.length(); i += 2) {
-            if (i > 0) body.addView(UiTheme.hairline(this));
+            if (i > 0) gridCard.addView(UiTheme.hairline(this));
             LinearLayout pair = new LinearLayout(this);
             pair.setOrientation(LinearLayout.HORIZONTAL);
             pair.setBaselineAligned(false);
-            pair.addView(abbrCell(items.getJSONObject(i), false), new LinearLayout.LayoutParams(0, -2, 1));
+            pair.addView(abbrCell(items.getJSONObject(i)), new LinearLayout.LayoutParams(0, -2, 1));
 
             View vDiv = new View(this);
             vDiv.setBackgroundColor(c.HAIRLINE);
             pair.addView(vDiv, new LinearLayout.LayoutParams(dp(1), -1));
 
             if (i + 1 < items.length()) {
-                pair.addView(abbrCell(items.getJSONObject(i + 1), true), new LinearLayout.LayoutParams(0, -2, 1));
+                pair.addView(abbrCell(items.getJSONObject(i + 1)), new LinearLayout.LayoutParams(0, -2, 1));
             } else {
                 pair.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
             }
-            body.addView(pair, new LinearLayout.LayoutParams(-1, -2));
+            gridCard.addView(pair, new LinearLayout.LayoutParams(-1, -2));
         }
+        body.addView(gridCard, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private LinearLayout abbrCell(JSONObject item, boolean rightCol) throws JSONException {
+    private LinearLayout abbrCell(JSONObject item) throws JSONException {
         UiTheme.Palette c = UiTheme.colors(this);
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
-        cell.setPadding(rightCol ? dp(12) : 0, dp(9), rightCol ? 0 : dp(10), dp(9));
+        cell.setPadding(dp(14), dp(12), dp(12), dp(12));
 
         TextView tag = new TextView(this);
         tag.setText(item.getString("tag"));
-        tag.setTextSize(13.5f);
-        tag.setTypeface(MEDIUM);
+        tag.setTextSize(14.5f);
+        tag.setTypeface(UiTheme.cjkBold(this));
         tag.setTextColor(c.INK);
         cell.addView(tag);
 
         TextView desc = new TextView(this);
         desc.setText(item.getString(language));
-        desc.setTextSize(12.5f);
-        desc.setLineSpacing(0, 1.3f);
+        desc.setTextSize(13f);
+        desc.setTypeface(UiTheme.cjk(this));
+        desc.setLineSpacing(0, 1.38f);
         desc.setTextColor(c.INK_SECONDARY);
-        desc.setPadding(0, dp(2), 0, 0);
+        desc.setPadding(0, dp(3), 0, 0);
         cell.addView(desc);
         return cell;
     }
 
+    /** Breathing Swiss architectural paradigm matrix: p.1574 Mongolian affix rules -> 14 root paradigm cards. */
     private void renderLocatives() throws JSONException {
         UiTheme.Palette c = UiTheme.colors(this);
+
+        JSONArray rules = appendixData.optJSONArray("locative_rules");
+        if (rules != null && rules.length() > 0) {
+            addEditorialHeading(tr("附加成分与变化规律", "Suffix Derivation Rules"), "06", true);
+
+            LinearLayout table = new LinearLayout(this);
+            table.setOrientation(LinearLayout.VERTICAL);
+            table.setBackground(UiTheme.card(this, c.SURFACE, c.BORDER, 12));
+            UiTheme.clipRounded(table, 12);
+
+            for (int rIdx = 0; rIdx < rules.length(); rIdx++) {
+                if (rIdx > 0) table.addView(UiTheme.hairline(this));
+                JSONObject cat = rules.getJSONObject(rIdx);
+
+                TextView catHead = new TextView(this);
+                catHead.setText(cat.getString("type_" + language));
+                catHead.setTextSize(11.5f);
+                catHead.setTypeface(SANS_MEDIUM);
+                catHead.setLetterSpacing(0.06f);
+                catHead.setTextColor(c.INK_SECONDARY);
+                catHead.setBackgroundColor(c.SURFACE_SUBTLE);
+                catHead.setPadding(dp(14), dp(8), dp(14), dp(8));
+                table.addView(catHead, new LinearLayout.LayoutParams(-1, -2));
+                table.addView(UiTheme.hairline(this));
+
+                JSONArray rows = cat.getJSONArray("rows");
+                for (int i = 0; i < rows.length(); i++) {
+                    if (i > 0) table.addView(UiTheme.hairline(this));
+                    JSONObject item = rows.getJSONObject(i);
+
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setMinimumHeight(dp(58));
+                    row.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+                    TextView role = new TextView(this);
+                    role.setText(item.getString("role_" + language));
+                    role.setTextSize(15.5f);
+                    role.setTypeface(UiTheme.cjkBold(this));
+                    role.setTextColor(c.INK);
+                    row.addView(role, new LinearLayout.LayoutParams(dp(58), -2));
+
+                    LinearLayout affixRow = new LinearLayout(this);
+                    affixRow.setOrientation(LinearLayout.HORIZONTAL);
+                    affixRow.setGravity(Gravity.CENTER_VERTICAL);
+                    JSONArray affixes = item.getJSONArray("affixes");
+                    for (int a = 0; a < affixes.length(); a++) {
+                        VerticalTextView av = VerticalTextView.createHeadRail(this, affixes.getString(a), 22, 54, 1, 2f, 2f, 0.3f)
+                                .setInteractive(false)
+                                .setCenterVertically(true);
+                        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-2, -2);
+                        if (a > 0) aLp.setMarginStart(dp(8));
+                        affixRow.addView(av, aLp);
+                    }
+                    row.addView(affixRow, new LinearLayout.LayoutParams(-2, -2));
+
+                    TextView trView = new TextView(this);
+                    trView.setText(TransliterationDisplay.format(this, item.getString("tr")));
+                    trView.setTextSize(13.5f);
+                    trView.setTypeface(UiTheme.serif(this));
+                    trView.setTextColor(c.INK_SECONDARY);
+                    trView.setGravity(Gravity.END);
+                    trView.setPaddingRelative(dp(10), 0, 0, 0);
+                    row.addView(trView, new LinearLayout.LayoutParams(0, -2, 1));
+
+                    table.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                }
+            }
+            LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(-1, -2);
+            tLp.topMargin = dp(4);
+            body.addView(table, tLp);
+        }
 
         JSONArray groups = appendixData.getJSONArray("locatives");
         for (int g = 0; g < groups.length(); g++) {
             JSONObject grp = groups.getJSONObject(g);
+            JSONArray forms = grp.getJSONArray("forms");
+            int totalWords = 0;
+            for (int f = 0; f < forms.length(); f++) totalWords += forms.getJSONObject(f).getJSONArray("words").length();
             String heading = language.equals("en")
                     ? grp.getString("root_en") + " · " + grp.getString("root_zh")
                     : grp.getString("root_zh");
-            addEditorialHeading(heading, g == 0);
+            addEditorialHeading(heading, String.format("%02d", totalWords), g == 0 && (rules == null || rules.length() == 0));
+
+            FrameLayout sheetFrame = new FrameLayout(this);
+            sheetFrame.setBackground(UiTheme.card(this, c.SURFACE, c.BORDER, 12));
+            UiTheme.clipRounded(sheetFrame, 12);
 
             HorizontalScrollView hs = new HorizontalScrollView(this);
             hs.setHorizontalScrollBarEnabled(false);
@@ -616,7 +804,6 @@ public class AppendixActivity extends Activity {
             strip.setOrientation(LinearLayout.HORIZONTAL);
             strip.setBaselineAligned(false);
 
-            JSONArray forms = grp.getJSONArray("forms");
             int colCount = 0;
             for (int f = 0; f < forms.length(); f++) {
                 JSONObject form = forms.getJSONObject(f);
@@ -636,8 +823,8 @@ public class AppendixActivity extends Activity {
                     LinearLayout col = new LinearLayout(this);
                     col.setOrientation(LinearLayout.VERTICAL);
                     col.setGravity(Gravity.CENTER_HORIZONTAL);
-                    col.setMinimumWidth(dp(96));
-                    col.setPadding(dp(10), dp(8), dp(10), dp(10));
+                    col.setMinimumWidth(dp(118));
+                    col.setPadding(dp(13), dp(14), dp(13), dp(14));
                     col.setBackground(UiTheme.rippleGhost(this, 0));
                     col.setClickable(true);
                     col.setFocusable(true);
@@ -645,25 +832,44 @@ public class AppendixActivity extends Activity {
 
                     TextView role = new TextView(this);
                     role.setText(roleText);
-                    role.setTextSize(10.5f);
+                    role.setTextSize(11f);
+                    role.setTypeface(SANS_MEDIUM);
+                    role.setLetterSpacing(0.04f);
                     role.setTextColor(c.INK_MUTED);
                     role.setGravity(Gravity.CENTER);
                     col.addView(role);
 
                     FrameLayout monBox = new FrameLayout(this);
-                    VerticalTextView mv = VerticalTextView.createHeadRail(this, word.getString("mon"), 18, 76, 1, 1f, 2f, 0.3f)
+                    VerticalTextView mv = VerticalTextView.createHeadRail(this, word.getString("mon"), 21, 94, 1, 2f, 2f, 0.3f)
                             .setInteractive(false)
                             .setCenterVertically(true);
                     monBox.addView(mv, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-                    LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(-2, dp(80));
-                    mbLp.setMargins(0, dp(4), 0, dp(5));
+                    LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(-2, dp(98));
+                    mbLp.setMargins(0, dp(8), 0, dp(8));
                     col.addView(monBox, mbLp);
+
+                    TextView gloss = new TextView(this);
+                    gloss.setText(zhText);
+                    gloss.setTextSize(14f);
+                    gloss.setTypeface(UiTheme.cjkBold(this));
+                    gloss.setTextColor(c.INK);
+                    gloss.setGravity(Gravity.CENTER);
+                    gloss.setMaxLines(2);
+                    gloss.setMaxWidth(dp(104));
+                    gloss.setLineSpacing(0, 1.24f);
+                    col.addView(gloss);
+
+                    View microRule = new View(this);
+                    microRule.setBackgroundColor(c.HAIRLINE);
+                    LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(dp(20), dp(1));
+                    mrLp.setMargins(0, dp(8), 0, dp(7));
+                    col.addView(microRule, mrLp);
 
                     TextView trLabel = new TextView(this);
                     trLabel.setText(TransliterationDisplay.format(this, word.getString("tr")));
-                    trLabel.setTextSize(12.5f);
+                    trLabel.setTextSize(13.5f);
                     trLabel.setTypeface(UiTheme.serif(this));
-                    trLabel.setTextColor(c.INK);
+                    trLabel.setTextColor(c.INK_BODY);
                     trLabel.setGravity(Gravity.CENTER);
                     trLabel.setSingleLine(true);
                     col.addView(trLabel);
@@ -672,8 +878,9 @@ public class AppendixActivity extends Activity {
                     if (!cyr.isEmpty()) {
                         TextView cyrLabel = new TextView(this);
                         cyrLabel.setText(cyr);
-                        cyrLabel.setTextSize(11.5f);
-                        cyrLabel.setTextColor(c.INK_BODY);
+                        cyrLabel.setTextSize(13f);
+                        cyrLabel.setTypeface(UiTheme.serif(this));
+                        cyrLabel.setTextColor(c.INK_SECONDARY);
                         cyrLabel.setGravity(Gravity.CENTER);
                         cyrLabel.setSingleLine(true);
                         cyrLabel.setPadding(0, dp(2), 0, 0);
@@ -684,32 +891,23 @@ public class AppendixActivity extends Activity {
                     if (!ipa.isEmpty()) {
                         TextView ipaLabel = new TextView(this);
                         ipaLabel.setText(PronunciationDisplay.format(ipa));
-                        ipaLabel.setTextSize(11f);
+                        ipaLabel.setTextSize(11.5f);
                         ipaLabel.setTypeface(UiTheme.serif(this));
                         ipaLabel.setTextColor(c.INK_MUTED);
                         ipaLabel.setGravity(Gravity.CENTER);
                         ipaLabel.setSingleLine(true);
-                        ipaLabel.setPadding(0, dp(1), 0, 0);
+                        ipaLabel.setPadding(0, dp(2), 0, 0);
                         col.addView(ipaLabel);
                     }
-
-                    TextView gloss = new TextView(this);
-                    gloss.setText(zhText);
-                    gloss.setTextSize(11.5f);
-                    gloss.setTextColor(c.INK_SECONDARY);
-                    gloss.setGravity(Gravity.CENTER);
-                    gloss.setMaxLines(2);
-                    gloss.setMaxWidth(dp(92));
-                    gloss.setLineSpacing(0, 1.2f);
-                    gloss.setPadding(0, dp(4), 0, 0);
-                    col.addView(gloss);
 
                     strip.addView(col, new LinearLayout.LayoutParams(-2, -2));
                 }
             }
             hs.addView(strip);
-            body.addView(hs, new LinearLayout.LayoutParams(-1, -2));
-            body.addView(UiTheme.hairline(this));
+            sheetFrame.addView(hs, new FrameLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams sfLp = new LinearLayout.LayoutParams(-1, -2);
+            sfLp.topMargin = dp(4);
+            body.addView(sheetFrame, sfLp);
         }
     }
 }

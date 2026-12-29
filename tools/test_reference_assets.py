@@ -35,12 +35,16 @@ class ReferenceAssetsTests(unittest.TestCase):
             self.assertTrue((ASSETS / "appendix-strokes" / s["image"]).is_file(), f"Missing PNG {s['image']}")
             self.assertTrue(s.get("mon") and s.get("tr") and s.get("cyr") and s.get("ipa"), f"Incomplete stroke metadata: {sid}")
             self.assertEqual(appx["entry_to_stroke"].get(eid), sid)
+            alias_eid = s.get("alias_entry_id")
+            if alias_eid:
+                self.assertIn(alias_eid, by_id, f"Dangling stroke alias_entry_id {alias_eid} on {sid}")
 
-        # 2. Every '参见附录' entry in dictionary.db must resolve in entry_to_stroke -> valid stroke_XX
+        # 2. Every '参见附录' entry in dictionary.db must resolve in entry_to_stroke -> valid stroke_XX or "" (strokes tab top)
         e2s = appx["entry_to_stroke"]
         for eid, sid in e2s.items():
             self.assertIn(eid, by_id, f"Dangling entry_to_stroke key: {eid}")
-            self.assertIn(sid, stroke_ids, f"Invalid stroke target {sid} for {eid}")
+            if sid:
+                self.assertIn(sid, stroke_ids, f"Invalid stroke target {sid} for {eid}")
         for eid, e in by_id.items():
             if "参见附录" in (e.get("definition") or ""):
                 self.assertIn(eid, e2s, f"Unmapped 参见附录 entry in appendix.json: {eid} ({e.get('transliteration')})")

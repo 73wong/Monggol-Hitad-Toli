@@ -196,7 +196,7 @@ final class DetailScreen extends DictionaryScreen {
             cyrView.setText(cyr);
             cyrView.setTextSize(18f);
             cyrView.setLineSpacing(0, 1.15f);
-            cyrView.setTypeface(Typeface.DEFAULT);
+            cyrView.setTypeface(UiTheme.serif(host));
             cyrView.setTextColor(UiTheme.colors(host).INK_BODY);
             LinearLayout.LayoutParams cyrLp = new LinearLayout.LayoutParams(-1, -2);
             cyrLp.topMargin = dp(5);
@@ -246,7 +246,15 @@ final class DetailScreen extends DictionaryScreen {
                 .annotate(e);
         if (defSource.contains("参见附录")) {
             final String strokeId = AppendixActivity.strokeIdForEntry(host, key(e));
-            defView.setInlineLink("参见附录", () -> host.openAppendix(strokeId));
+            defView.setInlineLink("参见附录", () -> {
+                if (strokeId != null && !strokeId.isEmpty()) {
+                    host.openAppendix(strokeId);
+                } else if (defSource.contains("笔画")) {
+                    host.openAppendixTab(AppendixActivity.TAB_STROKES);
+                } else {
+                    host.openAppendix(null);
+                }
+            });
         }
         List<CrossReferences.ResolvedRef> crossRefs = CrossReferences.findAll(defSource, e, host.entries);
         for (CrossReferences.ResolvedRef ref : crossRefs) {

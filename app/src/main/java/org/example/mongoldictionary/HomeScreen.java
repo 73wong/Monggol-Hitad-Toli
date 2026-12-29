@@ -865,7 +865,7 @@ final class HomeScreen extends DictionaryScreen {
 
                     h.meta = new HighlightTextView(host);
                     h.meta.setTextSize(15);
-                    h.meta.setTypeface(Typeface.DEFAULT);
+                    h.meta.setTypeface(UiTheme.serif(host));
                     h.meta.setTextColor(UiTheme.colors(host).INK_MUTED);
                     h.meta.setMaxLines(2);
                     h.meta.setEllipsize(TextUtils.TruncateAt.END);
@@ -873,9 +873,10 @@ final class HomeScreen extends DictionaryScreen {
                     card.addView(h.meta);
 
                     h.definition = new HighlightTextView(host);
-                    h.definition.setTextSize(14);
+                    h.definition.setTextSize(14.5f);
+                    h.definition.setTypeface(UiTheme.cjk(host));
                     h.definition.setTextColor(UiTheme.colors(host).INK_BODY);
-                    h.definition.setLineSpacing(0, compact ? 1.2f : 1.34f);
+                    h.definition.setLineSpacing(0, compact ? 1.24f : 1.38f);
                     h.definition.setMaxLines(2);
                     h.definition.setEllipsize(TextUtils.TruncateAt.END);
                     h.definition.setPadding(hlPad, dp(5), hlPad, 0);
