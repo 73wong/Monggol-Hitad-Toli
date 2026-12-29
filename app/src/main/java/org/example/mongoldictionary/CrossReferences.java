@@ -8,16 +8,27 @@ import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
- * Parses and resolves inline Traditional Mongolian cross-references ("参见 <蒙文词>[ /N]")
- * in definitions to live dictionary entries, with zero dead links.
+ * Parses and resolves inline Traditional Mongolian cross-references
+ * ("参见 <蒙文词>[ /N]" and "（同 <蒙文词>[ /N]）") in definitions to strict 1-to-1
+ * live dictionary entries, with zero dead links and zero ambiguity.
  */
 final class CrossReferences {
     // Mongolian letters + format controls (excluding U+1800..U+180A punctuation like birga/full-stop).
     private static final String MON_CHAR = "[\\u180b-\\u180f\\u1820-\\u18af\\u202f\\u200c\\u200d]";
+    private static final String MON_PHRASE = MON_CHAR + "+(?: " + MON_CHAR + "+)*(?:\\(\\u180a?\\u1828\\))?";
     private static final Pattern CANJIAN_PATTERN = Pattern.compile(
-            "参见\\s*(" + MON_CHAR + "+(?: " + MON_CHAR + "+)*(?:\\(\\u180a?\\u1828\\))?)(?:\\s*/(\\d+))?"
+            "参见\\s*(" + MON_PHRASE + ")(?:\\s*/(\\d+))?"
+    );
+    private static final String TONG_ITEM_NC = "(?:" + MON_PHRASE + "(?:\\s*/\\d+)?(?:\\s*[\\u2460-\\u2473])?)";
+    private static final Pattern TONG_BLOCK_PATTERN = Pattern.compile(
+            "\\uFF08同\\s*(" + TONG_ITEM_NC + "(?:\\s*[、，,]\\s*" + TONG_ITEM_NC + ")*)\\uFF09"
+                    + "|\\(同\\s*(" + TONG_ITEM_NC + "(?:\\s*[、，,]\\s*" + TONG_ITEM_NC + ")*)\\)"
+    );
+    private static final Pattern TONG_ITEM_PATTERN = Pattern.compile(
+            "(" + MON_PHRASE + ")(?:\\s*/(\\d+))?(?:\\s*([\\u2460-\\u2473]))?"
     );
     private static final Pattern OPT_N_SUFFIX = Pattern.compile("\\(\\u180a?\\u1828\\)$");
+    private static final Pattern HOMOGRAPH_SUFFIX = Pattern.compile("/\\d+$");
 
     static final class ResolvedRef {
         final int hitStart;
@@ -42,29 +53,148 @@ final class CrossReferences {
 
     private CrossReferences() {}
 
-    static List<ResolvedRef> findAll(String definition, String currentEntryId, List<JSONObject> entries) {
-        if (definition == null || definition.indexOf("参见") < 0 || entries == null || entries.isEmpty()) {
+    static List<ResolvedRef> findAll(String definition, JSONObject currentEntry, List<JSONObject> entries) {
+        if (definition == null || entries == null || entries.isEmpty()) {
             return Collections.emptyList();
         }
-        Matcher m = CANJIAN_PATTERN.matcher(definition);
+        boolean hasCanjian = definition.indexOf("参见") >= 0;
+        boolean hasTong = definition.indexOf("（同") >= 0 || definition.indexOf("(同") >= 0;
+        if (!hasCanjian && !hasTong) {
+            return Collections.emptyList();
+        }
+
+        String currentEntryId = currentEntry == null ? null : currentEntry.optString("id");
+        String resolvedRefId = currentEntry == null ? "" : currentEntry.optString("resolved_reference_id").trim();
         List<ResolvedRef> refs = null;
-        while (m.find()) {
-            String rawTarget = m.group(1).trim();
-            if (rawTarget.isEmpty()) continue;
-            int homograph = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
-            List<JSONObject> resolved = resolve(rawTarget, homograph, currentEntryId, entries);
-            if (resolved.isEmpty()) continue;
-            if (refs == null) refs = new ArrayList<>(4);
-            refs.add(new ResolvedRef(
-                    m.start(), m.end(),
-                    m.start(1), m.end(),
-                    rawTarget, homograph, resolved.get(0)
-            ));
+
+        if (hasCanjian) {
+            Matcher m = CANJIAN_PATTERN.matcher(definition);
+            while (m.find()) {
+                String rawTarget = m.group(1).trim();
+                if (rawTarget.isEmpty()) continue;
+                int homograph = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
+                JSONObject target = resolveStrict(rawTarget, homograph, "", currentEntryId, null, false, entries);
+                if (target == null) continue;
+                if (refs == null) refs = new ArrayList<>(4);
+                refs.add(new ResolvedRef(
+                        m.start(), m.end(),
+                        m.start(1), m.end(),
+                        rawTarget, homograph, target
+                ));
+            }
+        }
+
+        if (hasTong) {
+            JSONObject refHint = null;
+            boolean refHintLoaded = false;
+            Matcher bm = TONG_BLOCK_PATTERN.matcher(definition);
+            // Count total （同 ...） blocks so resolved_reference_id rescue only applies when unambiguous.
+            int blockCount = 0;
+            while (bm.find()) blockCount++;
+            bm.reset();
+            while (bm.find()) {
+                int innerStart = bm.group(1) != null ? bm.start(1) : bm.start(2);
+                String inner = bm.group(1) != null ? bm.group(1) : bm.group(2);
+                if (inner == null || inner.isEmpty()) continue;
+
+                List<int[]> itemSpans = new ArrayList<>(2);
+                List<String> itemTargets = new ArrayList<>(2);
+                List<Integer> itemHoms = new ArrayList<>(2);
+                List<String> itemSenses = new ArrayList<>(2);
+                Matcher im = TONG_ITEM_PATTERN.matcher(inner);
+                while (im.find()) {
+                    String rawTarget = im.group(1).trim();
+                    if (rawTarget.isEmpty()) continue;
+                    int drawStart = innerStart + im.start(1);
+                    int drawEnd = innerStart + (im.group(2) != null ? im.end(2) : im.end(1));
+                    int homograph = im.group(2) != null ? Integer.parseInt(im.group(2)) : 0;
+                    String senseMark = im.group(3) != null ? im.group(3) : "";
+                    itemSpans.add(new int[]{drawStart, drawEnd});
+                    itemTargets.add(rawTarget);
+                    itemHoms.add(homograph);
+                    itemSenses.add(senseMark);
+                }
+
+                boolean singleItemBlock = itemSpans.size() == 1;
+                boolean allowRefRescue = blockCount == 1 && singleItemBlock;
+                for (int i = 0; i < itemSpans.size(); i++) {
+                    String rawTarget = itemTargets.get(i);
+                    int homograph = itemHoms.get(i);
+                    String senseMark = itemSenses.get(i);
+                    if (!refHintLoaded && !resolvedRefId.isEmpty() && !resolvedRefId.equals(currentEntryId)) {
+                        refHint = findById(resolvedRefId, entries);
+                        refHintLoaded = true;
+                    }
+                    JSONObject target = resolveStrict(
+                            rawTarget, homograph, senseMark, currentEntryId,
+                            singleItemBlock ? refHint : null, allowRefRescue, entries
+                    );
+                    if (target == null) continue;
+                    int drawStart = itemSpans.get(i)[0];
+                    int drawEnd = itemSpans.get(i)[1];
+                    int hitStart = singleItemBlock ? bm.start() + 1 : drawStart;
+                    if (refs == null) refs = new ArrayList<>(4);
+                    refs.add(new ResolvedRef(
+                            hitStart, drawEnd,
+                            drawStart, drawEnd,
+                            rawTarget, homograph, target
+                    ));
+                }
+            }
         }
         return refs == null ? Collections.emptyList() : refs;
     }
 
-    private static List<JSONObject> resolve(String rawTarget, int homograph, String currentEntryId, List<JSONObject> entries) {
+    private static JSONObject resolveStrict(String rawTarget, int homograph, String senseMark, String currentEntryId,
+                                            JSONObject refHint, boolean allowRefRescue, List<JSONObject> entries) {
+        List<JSONObject> rows = resolveCandidates(rawTarget, homograph, currentEntryId, entries);
+        if (rows.size() == 1) return rows.get(0);
+        if (rows.size() > 1) {
+            if (senseMark != null && !senseMark.isEmpty()) {
+                List<JSONObject> withSense = new ArrayList<>(2);
+                for (JSONObject r : rows) {
+                    if (ReferenceDefinitions.text(r).contains(senseMark)) withSense.add(r);
+                }
+                if (withSense.size() == 1) return withSense.get(0);
+            }
+            if (homograph == 0) {
+                // If exactly one candidate is an unnumbered bare headword (e.g. palang vs palang /1, /2), use it.
+                JSONObject bare = null;
+                int bareCount = 0;
+                for (JSONObject r : rows) {
+                    if (!HOMOGRAPH_SUFFIX.matcher(r.optString("transliteration").trim()).find()) {
+                        bare = r;
+                        bareCount++;
+                    }
+                }
+                if (bareCount == 1) return bare;
+            }
+            if (refHint != null) {
+                String hintId = refHint.optString("id");
+                for (JSONObject r : rows) {
+                    if (hintId.equals(r.optString("id"))) return r;
+                }
+            }
+            return null;
+        }
+        // Zero text matches: only rescue via explicit compiled reference-resolution target_id.
+        if (allowRefRescue && refHint != null) {
+            return refHint;
+        }
+        return null;
+    }
+
+    private static JSONObject findById(String id, List<JSONObject> entries) {
+        if (entries instanceof IndexedDictionary) {
+            return ((IndexedDictionary) entries).byId().get(id);
+        }
+        for (JSONObject r : entries) {
+            if (id.equals(r.optString("id"))) return r;
+        }
+        return null;
+    }
+
+    private static List<JSONObject> resolveCandidates(String rawTarget, int homograph, String currentEntryId, List<JSONObject> entries) {
         List<JSONObject> rows = lookupSingle(rawTarget, entries);
         if (rows.isEmpty()) {
             int sp = rawTarget.indexOf(' ');

@@ -248,7 +248,7 @@ final class DetailScreen extends DictionaryScreen {
             final String strokeId = AppendixActivity.strokeIdForEntry(host, key(e));
             defView.setInlineLink("参见附录", () -> host.openAppendix(strokeId));
         }
-        List<CrossReferences.ResolvedRef> crossRefs = CrossReferences.findAll(defSource, key(e), host.entries);
+        List<CrossReferences.ResolvedRef> crossRefs = CrossReferences.findAll(defSource, e, host.entries);
         for (CrossReferences.ResolvedRef ref : crossRefs) {
             defView.addInlineLink(ref.drawStart, ref.drawEnd, ref.hitStart, ref.hitEnd, () -> {
                 defView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
