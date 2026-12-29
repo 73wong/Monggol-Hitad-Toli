@@ -50,17 +50,10 @@ public final class VerticalTextView extends View {
     private int highlightStart = -1, highlightEnd = -1;
     private Paint searchHighlightPaint;
     private static final class InlineLink {
-        final int drawStart, drawEnd, hitStart, hitEnd;
         final Runnable action;
-        InlineLink(int drawStart, int drawEnd, int hitStart, int hitEnd, Runnable action) {
-            this.drawStart = drawStart;
-            this.drawEnd = drawEnd;
-            this.hitStart = hitStart;
-            this.hitEnd = hitEnd;
-            this.action = action;
-        }
+        InlineLink(Runnable action) { this.action = action; }
     }
-    private List<InlineLink> inlineLinks;
+    private boolean hasInlineLinks;
     private InlineLink tappedLink;
     private Paint linkLinePaint;
 
@@ -77,6 +70,8 @@ public final class VerticalTextView extends View {
         float x, y;
         int start;
         String ipa;
+        InlineLink drawnLink;
+        InlineLink hitLink;
 
         Piece(Context context, String text, String glyphs, boolean sideways, TextPaint paint, TextPaint mongolPaint, TextPaint circlePaint,
               float uprightHeight, float baselineOffset, float circleUprightH, float circleBaseline, float textSizePx, int color, boolean bold, boolean useVertPunct) {
@@ -386,31 +381,27 @@ public final class VerticalTextView extends View {
         });
     }
 
-    private InlineLink findDrawnLink(Piece p) {
-        if (inlineLinks == null) return null;
-        int pEnd = p.start + p.text.length();
-        for (InlineLink link : inlineLinks) {
-            if (p.start < link.drawEnd && pEnd > link.drawStart) return link;
-        }
-        return null;
-    }
-
-    private InlineLink findHitLink(Piece p) {
-        if (inlineLinks == null) return null;
-        int pEnd = p.start + p.text.length();
-        for (InlineLink link : inlineLinks) {
-            if (p.start < link.hitEnd && pEnd > link.hitStart) return link;
-        }
-        return null;
-    }
-
-    /** Adds an inline clickable span with separate visual draw range and generous tap hit range. */
+    /** Adds an inline clickable span with separate visual draw range and generous tap hit range (stamped O(1) onto pieces). */
     public VerticalTextView addInlineLink(int drawStart, int drawEnd, int hitStart, int hitEnd, Runnable action) {
         if (action == null || drawEnd <= drawStart || hitEnd <= hitStart) return this;
-        if (inlineLinks == null) inlineLinks = new ArrayList<>();
-        inlineLinks.add(new InlineLink(drawStart, drawEnd, hitStart, hitEnd, action));
-        ensureClickHandler();
-        invalidate();
+        InlineLink link = new InlineLink(action);
+        boolean matched = false;
+        for (Piece p : pieces) {
+            int pEnd = p.start + p.text.length();
+            if (p.start < drawEnd && pEnd > drawStart) {
+                p.drawnLink = link;
+                matched = true;
+            }
+            if (p.start < hitEnd && pEnd > hitStart) {
+                p.hitLink = link;
+                matched = true;
+            }
+        }
+        if (matched) {
+            hasInlineLinks = true;
+            ensureClickHandler();
+            invalidate();
+        }
         return this;
     }
 
@@ -456,7 +447,7 @@ public final class VerticalTextView extends View {
                 boolean inBox = event.getX() >= px - padding && event.getX() <= px + p.breadth + padding
                         && event.getY() >= py - padding * 0.4f && event.getY() <= py + p.advance + padding * 0.4f;
                 if (!inBox) continue;
-                InlineLink hit = findHitLink(p);
+                InlineLink hit = p.hitLink;
                 if (hit != null) {
                     float cx = px + p.breadth * 0.5f;
                     float cy = py + p.advance * 0.5f;
@@ -1046,7 +1037,7 @@ public final class VerticalTextView extends View {
         }
         float density = getResources().getDisplayMetrics().density;
         int inkColor = UiTheme.colors(getContext()).INK;
-        if (inlineLinks != null && linkLinePaint == null) {
+        if (hasInlineLinks && linkLinePaint == null) {
             linkLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             linkLinePaint.setColor(inkColor);
             linkLinePaint.setStrokeWidth(1.25f * density);
@@ -1058,7 +1049,7 @@ public final class VerticalTextView extends View {
             float px = piece.x + dx;
             float py = piece.y + dy;
             if (clipped && (px + piece.breadth < drawClip.left || px > drawClip.right)) continue;
-            InlineLink drawnLink = findDrawnLink(piece);
+            InlineLink drawnLink = piece.drawnLink;
             boolean isLink = drawnLink != null;
             int drawColor = isLink ? inkColor : piece.color;
             if (piece.isCircled) {

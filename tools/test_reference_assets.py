@@ -92,20 +92,27 @@ class ReferenceAssetsTests(unittest.TestCase):
 
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
-            entries = [json.loads(raw) for (raw,) in conn.execute("SELECT payload FROM entries")]
+            by_pos = {}
+            entries = []
+            by_id = {}
+            by_skel = {}
+            for pos, raw in conn.execute("SELECT pos, payload FROM entries ORDER BY pos"):
+                e = json.loads(raw)
+                by_pos[pos] = e
+                entries.append(e)
+                by_id[e["id"]] = e
+                by_skel.setdefault(vowel_skel(strip_opt_n(prep(e["mongolian"]))), []).append(e)
+
+            # Bulk-load indexed field=1 search_values once (20x faster than 6,500 per-ref SQL round-trips).
+            by_n = {}
+            for n_val, pos in conn.execute("SELECT DISTINCT n, pos FROM search_values WHERE field=1 ORDER BY pos"):
+                by_n.setdefault(n_val, []).append(by_pos[pos])
 
             def lookup_single(raw_target):
                 p = prep(raw_target)
                 has_opt = "(" in p
                 bare = strip_opt_n(p) if has_opt else p
-                rows = [
-                    json.loads(r[0])
-                    for r in conn.execute(
-                        "SELECT DISTINCT e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos "
-                        "WHERE sv.field=1 AND sv.n=? ORDER BY e.pos",
-                        (p,),
-                    )
-                ]
+                rows = by_n.get(p, [])
                 if has_opt and len(rows) > 1:
                     exact = [r for r in rows if prep(r["mongolian"]) == p]
                     if exact:
@@ -113,22 +120,10 @@ class ReferenceAssetsTests(unittest.TestCase):
                 if rows:
                     return rows
                 if has_opt and bare != p:
-                    rows = [
-                        json.loads(r[0])
-                        for r in conn.execute(
-                            "SELECT DISTINCT e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos "
-                            "WHERE sv.field=1 AND sv.n=? ORDER BY e.pos",
-                            (bare,),
-                        )
-                    ]
+                    rows = by_n.get(bare, [])
                     if rows:
                         return rows
-                # Vowel-skeleton fallback (mirrors CrossReferences.lookupSingle)
-                skel = vowel_skel(bare)
-                return [
-                    r for r in entries
-                    if vowel_skel(strip_opt_n(prep(r["mongolian"]))) == skel
-                ]
+                return by_skel.get(vowel_skel(bare), [])
 
             total = 0
             unresolved = []
@@ -169,7 +164,6 @@ class ReferenceAssetsTests(unittest.TestCase):
             )
             tong_item_pat = re.compile(rf"({mon_phrase})(?:\s*/(\d+))?(?:\s*([\u2460-\u2473]))?")
             hom_suffix_pat = re.compile(r"/\d+$")
-            by_id = {e["id"]: e for e in entries}
 
             tong_total = 0
             tong_resolved = 0
