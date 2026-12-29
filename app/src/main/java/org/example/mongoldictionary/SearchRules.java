@@ -200,6 +200,29 @@ public final class SearchRules {
         }
         return b.toString();
     }
+    /** Converts a Traditional Mongolian phrase into Kuribayashi Latin for indexed cross-reference fallback. */
+    static String mongolPhraseToLatin(String phrase){
+        if(phrase==null||phrase.isEmpty())return "";
+        String clean=prepare(phrase,false);
+        StringBuilder out=new StringBuilder(clean.length());
+        int n=clean.length();
+        for(int i=0;i<n;){
+            char c=clean.charAt(i);
+            if(c==' '||c=='\u202f'){
+                boolean hasNnbsp=false;
+                while(i<n&&(clean.charAt(i)==' '||clean.charAt(i)=='\u202f')){
+                    if(clean.charAt(i)=='\u202f')hasNnbsp=true;
+                    i++;
+                }
+                if(out.length()>0&&i<n)out.append(hasNnbsp?'-':' ');
+            }else{
+                int start=i++;
+                while(i<n&&clean.charAt(i)!=' '&&clean.charAt(i)!='\u202f')i++;
+                out.append(monWordToLatin(clean,start,i));
+            }
+        }
+        return out.toString().trim();
+    }
     private static boolean isMongolSpanChar(char c){
         return (c>='\u1820'&&c<='\u18aa')||(c>='\u180b'&&c<='\u180f')||c=='\u180e'||c=='\u202f'||c=='\u200c'||c=='\u200d'||c==' ';
     }

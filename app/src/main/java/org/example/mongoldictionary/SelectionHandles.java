@@ -5,18 +5,16 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
 import android.graphics.Rect;
-import android.os.Build;
 import android.view.ActionMode;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.widget.HorizontalScrollView;
-import android.widget.Magnifier;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
 
-/** Teardrop selection handles and native API 28+ magnifier for vertical Canvas text. */
+/** Teardrop selection handles for vertical Canvas text. */
 abstract class SelectionHandles extends ActionMode.Callback2 implements ViewTreeObserver.OnPreDrawListener {
     private final View view;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -79,7 +77,6 @@ abstract class SelectionHandles extends ActionMode.Callback2 implements ViewTree
         private final int size = dp(36);
         private final int offset = dp(8);
         private final PointF anchor = new PointF(), corner = new PointF();
-        private final Object magnifier;
         private boolean dragging;
         private float fingerX, fingerY, anchorDx, anchorDy;
         private int left, top;
@@ -92,32 +89,6 @@ abstract class SelectionHandles extends ActionMode.Callback2 implements ViewTree
             popup.setAnimationStyle(0);
             popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            magnifier = Build.VERSION.SDK_INT >= 28 ? createMagnifier() : null;
-        }
-
-        private Object createMagnifier() {
-            if (Build.VERSION.SDK_INT >= 29) {
-                return new Magnifier.Builder(view)
-                        .setSize(dp(96), dp(64))
-                        .setCornerRadius(dp(12))
-                        .setInitialZoom(1.35f)
-                        .setDefaultSourceToMagnifierOffset(0, -dp(56))
-                        .build();
-            }
-            return new Magnifier(view);
-        }
-
-        private void showMagnifier(float vx, float vy) {
-            if (magnifier == null || Build.VERSION.SDK_INT < 28 || view.getWidth() <= 0 || view.getHeight() <= 0) return;
-            float cx = Math.max(1f, Math.min(view.getWidth() - 1f, vx));
-            float cy = Math.max(1f, Math.min(view.getHeight() - 1f, vy));
-            ((Magnifier) magnifier).show(cx, cy);
-        }
-
-        private void hideMagnifier() {
-            if (magnifier != null && Build.VERSION.SDK_INT >= 28) {
-                ((Magnifier) magnifier).dismiss();
-            }
         }
 
         void place() {
@@ -141,7 +112,6 @@ abstract class SelectionHandles extends ActionMode.Callback2 implements ViewTree
         void close() {
             dragging = false;
             removeCallbacks(this);
-            hideMagnifier();
             popup.dismiss();
         }
 
@@ -175,7 +145,6 @@ abstract class SelectionHandles extends ActionMode.Callback2 implements ViewTree
                     anchorDy = anchor.y + location[1] - fingerY;
                     dragging = true;
                     mode.hide(-1);
-                    showMagnifier(anchor.x, anchor.y);
                     break;
                 case MotionEvent.ACTION_MOVE:
                     removeCallbacks(this);
@@ -185,7 +154,6 @@ abstract class SelectionHandles extends ActionMode.Callback2 implements ViewTree
                 case MotionEvent.ACTION_CANCEL:
                     dragging = false;
                     removeCallbacks(this);
-                    hideMagnifier();
                     mode.hide(0);
                     update();
                     break;
@@ -205,7 +173,6 @@ abstract class SelectionHandles extends ActionMode.Callback2 implements ViewTree
                 update();
                 position(start, anchor, corner);
             }
-            showMagnifier(anchor.x, anchor.y);
             int dx = edge(x, visible.left, visible.right);
             int dy = edge(y, visible.top, visible.bottom);
             boolean scrolled = false;

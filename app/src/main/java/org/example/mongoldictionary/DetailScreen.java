@@ -22,7 +22,7 @@ final class DetailScreen extends DictionaryScreen {
         LinearLayout header = new LinearLayout(host);
         header.setGravity(Gravity.CENTER_VERTICAL);
         host.root.addView(header, new LinearLayout.LayoutParams(-1, dp(50)));
-        header.addView(UiTheme.backButton(host, tr("返回"), () -> host.home()));
+        header.addView(UiTheme.backButton(host, tr("返回"), () -> host.navigateBackFromDetail()));
         header.addView(new View(host), new LinearLayout.LayoutParams(0, 1, 1));
 
         final ImageView starBtn = UiTheme.headerIcon(host, R.drawable.ic_star_outline, "", () -> {});
@@ -248,7 +248,14 @@ final class DetailScreen extends DictionaryScreen {
             final String strokeId = AppendixActivity.strokeIdForEntry(host, key(e));
             defView.setInlineLink("参见附录", () -> host.openAppendix(strokeId));
         }
-        String activeQuery = host.results == null ? "" : host.results.currentQuery();
+        List<CrossReferences.ResolvedRef> crossRefs = CrossReferences.findAll(defSource, key(e), host.entries);
+        for (CrossReferences.ResolvedRef ref : crossRefs) {
+            defView.addInlineLink(ref.drawStart, ref.drawEnd, ref.hitStart, ref.hitEnd, () -> {
+                defView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                host.openLinkedEntry(ref.target);
+            });
+        }
+        String activeQuery = (host.results == null || !host.detailBackStack.isEmpty()) ? "" : host.results.currentQuery();
         if (!activeQuery.trim().isEmpty()) {
             int[] hit = SearchRules.definitionFocus(
                     e, defView.source,

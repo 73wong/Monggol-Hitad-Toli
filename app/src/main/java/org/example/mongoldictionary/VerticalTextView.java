@@ -49,9 +49,19 @@ public final class VerticalTextView extends View {
     private final boolean useVertPunct;
     private int highlightStart = -1, highlightEnd = -1;
     private Paint searchHighlightPaint;
-    private List<int[]> inlineLinks;
-    private Runnable inlineLinkAction;
-    private boolean tappedLink;
+    private static final class InlineLink {
+        final int drawStart, drawEnd, hitStart, hitEnd;
+        final Runnable action;
+        InlineLink(int drawStart, int drawEnd, int hitStart, int hitEnd, Runnable action) {
+            this.drawStart = drawStart;
+            this.drawEnd = drawEnd;
+            this.hitStart = hitStart;
+            this.hitEnd = hitEnd;
+            this.action = action;
+        }
+    }
+    private List<InlineLink> inlineLinks;
+    private InlineLink tappedLink;
     private Paint linkLinePaint;
 
     static final class Piece {
@@ -368,37 +378,50 @@ public final class VerticalTextView extends View {
 
     private void ensureClickHandler() {
         setOnClickListener(v -> {
-            if (tappedLink && inlineLinkAction != null) {
-                inlineLinkAction.run();
+            if (tappedLink != null) {
+                tappedLink.action.run();
             } else if (tapped != null) {
                 showPronunciation(tapped);
             }
         });
     }
 
-    private boolean isInlineLinkPiece(Piece p) {
-        if (inlineLinks == null) return false;
+    private InlineLink findDrawnLink(Piece p) {
+        if (inlineLinks == null) return null;
         int pEnd = p.start + p.text.length();
-        for (int[] span : inlineLinks) {
-            if (p.start < span[1] && pEnd > span[0]) return true;
+        for (InlineLink link : inlineLinks) {
+            if (p.start < link.drawEnd && pEnd > link.drawStart) return link;
         }
-        return false;
+        return null;
+    }
+
+    private InlineLink findHitLink(Piece p) {
+        if (inlineLinks == null) return null;
+        int pEnd = p.start + p.text.length();
+        for (InlineLink link : inlineLinks) {
+            if (p.start < link.hitEnd && pEnd > link.hitStart) return link;
+        }
+        return null;
+    }
+
+    /** Adds an inline clickable span with separate visual draw range and generous tap hit range. */
+    public VerticalTextView addInlineLink(int drawStart, int drawEnd, int hitStart, int hitEnd, Runnable action) {
+        if (action == null || drawEnd <= drawStart || hitEnd <= hitStart) return this;
+        if (inlineLinks == null) inlineLinks = new ArrayList<>();
+        inlineLinks.add(new InlineLink(drawStart, drawEnd, hitStart, hitEnd, action));
+        ensureClickHandler();
+        invalidate();
+        return this;
     }
 
     /** Marks all occurrences of a phrase inside vertical text as directly tappable (e.g. "参见附录") with a crisp vertical underline. */
     public VerticalTextView setInlineLink(String phrase, Runnable action) {
         if (phrase == null || phrase.isEmpty() || action == null) return this;
         int idx = source.indexOf(phrase);
-        if (idx < 0) return this;
-        List<int[]> spans = new ArrayList<>();
         while (idx >= 0) {
-            spans.add(new int[]{idx, idx + phrase.length()});
+            addInlineLink(idx, idx + phrase.length(), idx, idx + phrase.length(), action);
             idx = source.indexOf(phrase, idx + phrase.length());
         }
-        inlineLinks = spans;
-        inlineLinkAction = action;
-        ensureClickHandler();
-        invalidate();
         return this;
     }
 
@@ -423,7 +446,8 @@ public final class VerticalTextView extends View {
             downX = event.getX();
             downY = event.getY();
             tapped = null;
-            tappedLink = false;
+            tappedLink = null;
+            float bestLinkDist = Float.MAX_VALUE;
             float padding = 10 * getResources().getDisplayMetrics().density;
             float dx = offsetX();
             float dy = offsetY();
@@ -432,9 +456,16 @@ public final class VerticalTextView extends View {
                 boolean inBox = event.getX() >= px - padding && event.getX() <= px + p.breadth + padding
                         && event.getY() >= py - padding * 0.4f && event.getY() <= py + p.advance + padding * 0.4f;
                 if (!inBox) continue;
-                if (isInlineLinkPiece(p)) {
-                    tappedLink = true;
-                    break;
+                InlineLink hit = findHitLink(p);
+                if (hit != null) {
+                    float cx = px + p.breadth * 0.5f;
+                    float cy = py + p.advance * 0.5f;
+                    float dist = (event.getX() - cx) * (event.getX() - cx) + (event.getY() - cy) * (event.getY() - cy);
+                    if (dist < bestLinkDist) {
+                        bestLinkDist = dist;
+                        tappedLink = hit;
+                    }
+                    continue;
                 }
                 if (p.ipa != null) {
                     tapped = p;
@@ -1020,12 +1051,15 @@ public final class VerticalTextView extends View {
             linkLinePaint.setColor(inkColor);
             linkLinePaint.setStrokeWidth(1.25f * density);
         }
+        InlineLink activeRuleLink = null;
+        float ruleColX = 0f, ruleLx = 0f, ruleT = 0f, ruleB = 0f;
         for (Piece piece : pieces) {
             if (piece.text.trim().isEmpty()) continue;
             float px = piece.x + dx;
             float py = piece.y + dy;
             if (clipped && (px + piece.breadth < drawClip.left || px > drawClip.right)) continue;
-            boolean isLink = isInlineLinkPiece(piece);
+            InlineLink drawnLink = findDrawnLink(piece);
+            boolean isLink = drawnLink != null;
             int drawColor = isLink ? inkColor : piece.color;
             if (piece.isCircled) {
                 circlePaint.setColor(drawColor);
@@ -1049,11 +1083,32 @@ public final class VerticalTextView extends View {
                 canvas.drawText(piece.display, px + piece.drawDx, py + piece.drawDy, paint);
             }
             if (isLink) {
-                float lx = px + piece.breadth + 1.5f * density;
-                canvas.drawLine(lx, py + density, lx, py + piece.advance - density, linkLinePaint);
-            } else if (piece.ipa != null) {
-                canvas.drawLine(px + piece.breadth, py, px + piece.breadth, py + piece.advance, ipaMarkerPaint);
+                float lx = px + piece.breadth + spineShift(piece) + 1.5f * density;
+                if (activeRuleLink == drawnLink && Math.abs(px - ruleColX) < textSizePx * 0.6f && py >= ruleT) {
+                    ruleLx = Math.max(ruleLx, lx);
+                    ruleB = Math.max(ruleB, py + piece.advance);
+                } else {
+                    if (activeRuleLink != null) {
+                        canvas.drawLine(ruleLx, ruleT + density, ruleLx, ruleB - density, linkLinePaint);
+                    }
+                    activeRuleLink = drawnLink;
+                    ruleColX = px;
+                    ruleLx = lx;
+                    ruleT = py;
+                    ruleB = py + piece.advance;
+                }
+            } else {
+                if (activeRuleLink != null) {
+                    canvas.drawLine(ruleLx, ruleT + density, ruleLx, ruleB - density, linkLinePaint);
+                    activeRuleLink = null;
+                }
+                if (piece.ipa != null) {
+                    canvas.drawLine(px + piece.breadth, py, px + piece.breadth, py + piece.advance, ipaMarkerPaint);
+                }
             }
+        }
+        if (activeRuleLink != null) {
+            canvas.drawLine(ruleLx, ruleT + density, ruleLx, ruleB - density, linkLinePaint);
         }
         paint.setFakeBoldText(false);
         paint.setColor(UiTheme.colors(getContext()).INK);

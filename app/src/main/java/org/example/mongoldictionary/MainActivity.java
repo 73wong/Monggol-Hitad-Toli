@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     final FavoriteTransfers favoriteTransfers = new FavoriteTransfers(this);
     boolean details, settingsOpen;
     String detailId;
+    final ArrayDeque<String> detailBackStack = new ArrayDeque<>();
     LinearLayout root;
     View beforeSettingsView;
     LinearLayout beforeSettings;
@@ -99,6 +100,7 @@ public class MainActivity extends Activity {
                     settingsOpen = false;
                     beforeSettings = null;
                     beforeSettingsView = null;
+                    detailBackStack.clear();
                     detailScreen.detail(target);
                     return;
                 }
@@ -119,6 +121,10 @@ public class MainActivity extends Activity {
         loadHistory();
         results.restore(state);
         settingsOpen = state != null && state.getBoolean("settingsOpen");
+        if (state != null) {
+            ArrayList<String> savedStack = state.getStringArrayList("detailBackStack");
+            if (savedStack != null) detailBackStack.addAll(savedStack);
+        }
         String openEntryExtra = getIntent().getStringExtra("open_entry_id");
         if (openEntryExtra != null) getIntent().removeExtra("open_entry_id");
         String restoreDetail = state != null ? state.getString("detailId") : openEntryExtra;
@@ -209,7 +215,32 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
-    void home() { results.show(); }
+    void home() {
+        detailBackStack.clear();
+        results.show();
+    }
+
+    void openLinkedEntry(JSONObject target) {
+        if (target == null) return;
+        String nextId = key(target);
+        if (detailId != null && !detailId.isEmpty() && !detailId.equals(nextId)) {
+            if (detailBackStack.size() >= 32) detailBackStack.removeFirst();
+            detailBackStack.addLast(detailId);
+        }
+        detailScreen.detail(target);
+    }
+
+    void navigateBackFromDetail() {
+        while (!detailBackStack.isEmpty()) {
+            String prevId = detailBackStack.removeLast();
+            JSONObject prev = findById(prevId);
+            if (prev != null) {
+                detailScreen.detail(prev);
+                return;
+            }
+        }
+        home();
+    }
 
     void settingsPage() {
         if (!settingsOpen) {
@@ -250,14 +281,19 @@ public class MainActivity extends Activity {
         if (!details && !settingsOpen && results.isDrawerOpen()) { results.closeDrawer(); return; }
         if (!details && !settingsOpen && results.isFavoritesOnly()) { results.exitFavorites(); return; }
         if (settingsOpen) closeSettings();
-        else if (details) home();
+        else if (details) navigateBackFromDetail();
         else if (results.searching) results.exitSearch();
         else moveTaskToBack(true);
     }
     @Override public void onSaveInstanceState(Bundle out) {
         results.save(out);
         out.putBoolean("settingsOpen", settingsOpen);
-        if (details) out.putString("detailId", detailId);
+        if (details) {
+            out.putString("detailId", detailId);
+            if (!detailBackStack.isEmpty()) {
+                out.putStringArrayList("detailBackStack", new ArrayList<>(detailBackStack));
+            }
+        }
         super.onSaveInstanceState(out);
     }
 }

@@ -135,6 +135,32 @@ final class IndexedDictionary extends AbstractList<JSONObject> {
         return false;
     }
 
+    /** O(1) indexed headword lookup by prepared Traditional Mongolian form (includes optional-n variants). */
+    List<JSONObject> exactMongolianHeadwords(String preparedHeadword) {
+        if (preparedHeadword == null || preparedHeadword.isEmpty()) return Collections.emptyList();
+        List<JSONObject> rows = new ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT DISTINCT pos FROM search_values WHERE field=1 AND n=? ORDER BY pos",
+                new String[]{preparedHeadword})) {
+            while (c.moveToNext()) rows.add(get(c.getInt(0)));
+        }
+        return rows;
+    }
+
+    /** O(1) partial-index fallback lookup by fuzzy Latin transliteration for visual o/u & O/U script variants. */
+    List<JSONObject> fuzzyTranslitHeadwords(String latinPhrase) {
+        if (latinPhrase == null || latinPhrase.isEmpty()) return Collections.emptyList();
+        String fq = fuzzy(SearchRules.prepare(latinPhrase, false));
+        if (fq.isEmpty()) return Collections.emptyList();
+        List<JSONObject> rows = new ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT DISTINCT pos FROM search_values WHERE field IN (2, 5) AND field=2 AND f=? ORDER BY pos",
+                new String[]{fq})) {
+            while (c.moveToNext()) rows.add(get(c.getInt(0)));
+        }
+        return rows;
+    }
+
     int countAudio(){
         String sql = "SELECT count(*) FROM entries WHERE " +
                 "(instr(payload, '\"audio_file\":\"') > 0 AND instr(payload, '\"audio_file\":\"\"') = 0) OR " +

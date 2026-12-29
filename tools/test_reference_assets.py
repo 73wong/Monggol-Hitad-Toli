@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import unittest
 from pathlib import Path
@@ -69,6 +70,97 @@ class ReferenceAssetsTests(unittest.TestCase):
                 for key in ("zh", "en"):
                     for ch in item[key]:
                         self.assertFalse(0x1800 <= ord(ch) <= 0x18AF, f"Mongolian codepoint in horizontal prose: {item[key]}")
+
+    def test_all_canjian_mongolian_cross_references_resolve(self):
+        """Mirrors CrossReferences.java to verify 100% of inline '参见 <蒙文词>' links resolve cleanly."""
+        db_path = ASSETS / "dictionary.db"
+        self.assertTrue(db_path.is_file(), "dictionary.db must exist")
+
+        mon_char = r"[\u180b-\u180f\u1820-\u18af\u202f\u200c\u200d]"
+        canjian_pat = re.compile(rf"参见\s*({mon_char}+(?: {mon_char}+)*(?:\(\u180a?\u1828\))?)(?:\s*/(\d+))?")
+        opt_n_pat = re.compile(r"\(\u180a?\u1828\)$")
+        ctrl_pat = re.compile(r"[\u180b-\u180d\u180f\u200c\u200d]")
+
+        def prep(s):
+            return ctrl_pat.sub("", s).strip()
+
+        def strip_opt_n(s):
+            return opt_n_pat.sub("", s).strip()
+
+        def vowel_skel(s):
+            return s.replace("\u1824", "\u1823").replace("\u1826", "\u1825")
+
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            entries = [json.loads(raw) for (raw,) in conn.execute("SELECT payload FROM entries")]
+
+            def lookup_single(raw_target):
+                p = prep(raw_target)
+                has_opt = "(" in p
+                bare = strip_opt_n(p) if has_opt else p
+                rows = [
+                    json.loads(r[0])
+                    for r in conn.execute(
+                        "SELECT DISTINCT e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos "
+                        "WHERE sv.field=1 AND sv.n=? ORDER BY e.pos",
+                        (p,),
+                    )
+                ]
+                if has_opt and len(rows) > 1:
+                    exact = [r for r in rows if prep(r["mongolian"]) == p]
+                    if exact:
+                        return exact
+                if rows:
+                    return rows
+                if has_opt and bare != p:
+                    rows = [
+                        json.loads(r[0])
+                        for r in conn.execute(
+                            "SELECT DISTINCT e.payload FROM search_values sv JOIN entries e ON e.pos=sv.pos "
+                            "WHERE sv.field=1 AND sv.n=? ORDER BY e.pos",
+                            (bare,),
+                        )
+                    ]
+                    if rows:
+                        return rows
+                # Vowel-skeleton fallback (mirrors CrossReferences.lookupSingle)
+                skel = vowel_skel(bare)
+                return [
+                    r for r in entries
+                    if vowel_skel(strip_opt_n(prep(r["mongolian"]))) == skel
+                ]
+
+            total = 0
+            unresolved = []
+            ambiguous = []
+            for e in entries:
+                d = e.get("resolved_definition") or e.get("definition") or ""
+                if "参见" not in d:
+                    continue
+                for m in canjian_pat.finditer(d):
+                    total += 1
+                    raw_target = m.group(1).strip()
+                    hom = int(m.group(2)) if m.group(2) else 0
+                    rows = lookup_single(raw_target)
+                    if not rows:
+                        parts = raw_target.split(" ")
+                        if len(parts) == 2 and parts[0] == parts[1]:
+                            rows = lookup_single(parts[0])
+                    rows = [r for r in rows if r["id"] != e["id"]]
+                    if hom > 0 and len(rows) > 1:
+                        hom_rows = [r for r in rows if r["transliteration"].strip().endswith(f"/{hom}")]
+                        if hom_rows:
+                            rows = hom_rows
+                    if not rows:
+                        unresolved.append((e["id"], e["transliteration"], m.group(0)))
+                    elif len(rows) > 1:
+                        ambiguous.append((e["id"], e["transliteration"], m.group(0), [r["transliteration"] for r in rows]))
+
+            self.assertGreaterEqual(total, 280)
+            self.assertEqual(unresolved, [], f"Unresolved inline 参见 cross-references: {unresolved}")
+            self.assertEqual(ambiguous, [], f"Ambiguous (non-1:1) inline 参见 cross-references: {ambiguous}")
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":
