@@ -272,13 +272,13 @@
       "index": 21,
       "zh": "豁口字盖",
       "en": "Notched cover",
-      "mon": "ᠰᠡᠲᠡᠷᠬᠡᠢ ᠪᠠᠭᠪᠤᠷ",
+      "mon": "ᠠᠩᠭᠠᠷᠬᠠᠢ ᠪᠠᠭᠪᠤᠷ",
       "alias": "",
       "image": "stroke_21.png",
-      "entry_id": "entry-supplement-171-seterkei-bagbur",
-      "tr": "seterkei baGbur",
-      "cyr": "сэтэрхий багвар",
-      "ipa": "sətə̆rxeː bɑgbɑ̆r"
+      "entry_id": "entry-supplement-171-anggarqai-bagbur",
+      "tr": "angGarqai baGbur",
+      "cyr": "ангархай багвар",
+      "ipa": "ɑŋgɑ̆rxæː bɑgbɑ̆r"
     },
     {
       "id": "stroke_22",
@@ -496,7 +496,7 @@
     "entry-supplement-171-goqatai-zartig": "stroke_18",
     "entry-supplement-171-biteguu-zartig": "stroke_19",
     "entry-5f98843a-bbb5-5bad-8a7e-ebc4017535d3": "stroke_20",
-    "entry-supplement-171-seterkei-bagbur": "stroke_21",
+    "entry-supplement-171-anggarqai-bagbur": "stroke_21",
     "entry-supplement-171-qangqar": "stroke_22",
     "entry-b3c82b47-4eac-5bdf-abf5-e1c35dfa0e97": "stroke_23",
     "entry-supplement-171-solbimal-gunggur": "stroke_24",
