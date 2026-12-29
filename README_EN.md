@@ -13,33 +13,33 @@ An offline dictionary for Android. Look up words in traditional Mongolian script
 ## Downloads
 
 <!-- BEGIN GENERATED DOWNLOADS -->
-[Download v1.7.0](https://github.com/73wong/mongolian-chinese-dictionary/releases/tag/v1.7.0) · [Release notes](docs/releases/v1.7.0.md)
+[Download v1.8.0](https://github.com/73wong/mongolian-chinese-dictionary/releases/tag/v1.8.0) · [Release notes](docs/releases/v1.8.0.md)
 
 Full includes all recordings. Lite users who already imported the v2 voice pack can keep using it.
 
-| Package | Description | v1.7.0 Size |
+| Package | Description | v1.8.0 Size |
 |---|---|---:|
-| `toli-lite.apk` | **Lite edition** with all entries and fonts, without bundled audio | 18.5 MB |
-| `toli-full.apk` | **Full edition** with 25,903 bundled recordings covering 25,916 entries | 252.6 MB |
-| `toli-voice-v2.zip` | **Standalone voice pack** importable inside the Lite edition | 208.6 MiB (218.7 MB) |
+| `toli-lite.apk` | **Lite edition** with all entries and fonts, without bundled audio | 18.3 MB |
+| `toli-full.apk` | **Full edition** with 26,052 bundled recordings covering 26,090 entries | 253.6 MB |
+| `toli-voice-v2.zip` | **Standalone voice pack** importable inside the Lite edition | 209.7 MiB (219.9 MB) |
 <!-- END GENERATED DOWNLOADS -->
 
 ---
 
 <!-- BEGIN GENERATED DICTIONARY COVERAGE -->
-## Dictionary coverage in v1.7.0
+## Dictionary coverage in v1.8.0
 
 IPA and audio counts include pronunciations available through cross-references.
 
-| Measure | v1.7.0 |
+| Measure | v1.8.0 |
 |---|---:|
-| Total dictionary entries (deduplicated) | 53,087 |
-| Entries with Cyrillic spellings | 51,364 |
-| Cyrillic coverage | 96.75% |
-| Entries with IPA transcriptions | 50,599 (95.31%) |
-| Entries with voice recordings | 25,916 |
-| Lite APK size | 18.5 MB |
-| Full APK size | 252.6 MB |
+| Total dictionary entries (deduplicated) | 53,203 |
+| Entries with Cyrillic spellings | 51,466 |
+| Cyrillic coverage | 96.74% |
+| Entries with IPA transcriptions | 50,708 (95.31%) |
+| Entries with voice recordings | 26,090 |
+| Lite APK size | 18.3 MB |
+| Full APK size | 253.6 MB |
 <!-- END GENERATED DICTIONARY COVERAGE -->
 
 ---
