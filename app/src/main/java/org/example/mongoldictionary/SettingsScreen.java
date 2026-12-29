@@ -134,7 +134,10 @@ final class SettingsScreen extends DictionaryScreen {
                 "en".equals(lang) ? "English" : "简体中文", this::languagePicker);
         boolean ascii = TransliterationDisplay.STYLE_ASCII.equals(TransliterationDisplay.style(host));
         setting(pref, tr("转写显示"), tr(ascii ? "栗林均转写" : "阿尔泰转写"), this::transliterationPicker);
-        setting(pref, tr("输入与转写指南"), null, host::openInputGuide);
+
+        LinearLayout guide = header(content, tr("指南与附录"), null);
+        setting(guide, tr("转写与检索指南"), null, host::openInputGuide);
+        setting(guide, tr("词典附录"), tr("笔画 · 略语 · 时位词"), () -> host.openAppendix(null));
 
         LinearLayout data = header(content, tr("数据管理"), null);
         inventory(data);

@@ -27,16 +27,16 @@ class FullAssetsTest(unittest.TestCase):
 
     def test_both_variants_stage_runtime_inputs_only(self):
         folder = self.db.parent
-        for name in ('fonts', 'input-guide', 'audio'):
+        for name in ('fonts', 'appendix-strokes', 'audio'):
             (folder / name).mkdir()
             (folder / name / 'sample').write_bytes(b'test')
-        runtime = {'ui-en.json', 'input-guide.json', 'import-compat.json'}
+        runtime = {'ui-en.json', 'input-guide.json', 'appendix.json', 'import-compat.json'}
         for name in set(RUNTIME_FILES) | {'dictionary.json', 'definition-corrections.json', 'review.json'}:
             (folder / name).write_bytes(b'{}')
         staged = folder / 'staged'
         with patch('build_lite_assets.ASSETS', folder):
             copy_runtime_assets(staged)
-        self.assertEqual({p.name for p in staged.iterdir()}, runtime | {'fonts', 'input-guide'})
+        self.assertEqual({p.name for p in staged.iterdir()}, runtime | {'fonts', 'appendix-strokes'})
         self.assertEqual({p.relative_to(staged).as_posix() for p in staged.rglob('*') if p.is_file()},
                          set(RUNTIME_FILES))
 

@@ -1,21 +1,127 @@
 {
-  "source": "http://hkuri.cneas.tohoku.ac.jp/guide/p01/",
   "sections": [
     {
-      "title_zh": "阿尔泰转写显示与双模式搜索",
-      "title_en": "Altaic display & dual search",
-      "zh": "词条默认按阿尔泰拉丁转写显示（ö、ü、ɣ、χ、x、š、č、ǰ，外来音 ē、k、c、ł、ẑ、ĉ，保留 _ 与 -），可在“设置 → 转写显示”中切换为栗林均转写。搜索框同时支持输入栗林均转写（如 qaGan、mOnggO、lhasa）或阿尔泰转写（如 χaɣan、mönggö、łasa）。",
-      "en": "Entries display in Altaic transliteration by default (ö, ü, ɣ, χ, x, š, č, ǰ; foreign ē, k, c, ł, ẑ, ĉ; preserving _ and -). You can switch to Kuribayashi transliteration in Settings → Transliteration display. Search accepts both Kuribayashi transliteration (qaGan, mOnggO, lhasa) and Altaic symbols (χaɣan, mönggö, łasa)."
+      "title_zh": "转写原则",
+      "title_en": "Transliteration principles",
+      "items": [
+        {
+          "lead_zh": "双轨切换",
+          "lead_en": "Two systems",
+          "zh": "默认以阿尔泰转写显示，可在「设置 → 转写显示」切换为栗林均转写；搜索框同时接受两种输入。",
+          "en": "Entries show Altaic by default and can switch to Kuribayashi in Settings; search accepts both."
+        },
+        {
+          "lead_zh": "一字一音",
+          "lead_en": "One letter, one sound",
+          "zh": "外来语音参考现代突厥语拉丁转写原则，区别于《蒙汉词典》传统写法，尽量单字母对应单音（ē、k、c、ł、ẑ、ĉ）。",
+          "en": "Foreign letters follow modern Turkic Latin design (one letter per sound: ē, k, c, ł, ẑ, ĉ) rather than print digraphs."
+        },
+        {
+          "lead_zh": "保留 ng",
+          "lead_en": "Retaining ng",
+          "zh": "仅 ng 因回鹘式蒙古文固有的合写习惯而保留双字母。",
+          "en": "Only ng remains a digraph to mirror traditional Uyghur-Mongolian orthography."
+        }
+      ]
     },
     {
-      "title_zh": "搜索筛选与转写模糊查询",
-      "title_en": "Search filters & fuzzy transliteration",
-      "zh": "搜索范围可切换「全部 / 传统蒙古文 / 转写 / 西里尔蒙文」（“全部”已涵盖汉语释义）；选中单一文字后可进一步选择「包含 / 开头 / 整词 / 结尾」。转写模糊默认开启（仅在“全部”与“转写”下生效），只对传统蒙文易混字母组 o/u、O/U、t/d、k/g 放宽匹配；a 与 e 始终区分，转写大小写（如 O=ö 与 o、U=ü 与 u、G=ɣ 与 g、S=š 与 s）严格区分以保证回鹘字母对应准确。西里尔蒙古文检索默认自动不区分大小写。",
-      "en": "Filter search across All fields (which also covers Chinese glosses), Traditional Mongolian, Transliteration, or Cyrillic Mongolian; single-script modes add Contains, Starts with, Exact, and Ends with. Fuzzy transliteration is enabled by default for All and Transliteration, folding only traditionally ambiguous pairs: o/u, O/U, t/d, and k/g, while keeping a/e and transliteration case (such as O=ö, U=ü, G=ɣ, and S=š) distinct for exact script correspondence. Cyrillic searches automatically ignore case."
+      "title_zh": "检索规则",
+      "title_en": "Search rules",
+      "items": [
+        {
+          "lead_zh": "范围与位置",
+          "lead_en": "Scope & position",
+          "zh": "可筛选全部、传统蒙古文、转写或西里尔蒙文；选中单一文字后可按包含、开头、整词、结尾匹配。",
+          "en": "Filter by All, Traditional Mongolian, Transliteration, or Cyrillic, with Contains/Starts/Exact/Ends modes."
+        },
+        {
+          "lead_zh": "模糊与大小写",
+          "lead_en": "Fuzzy & case",
+          "zh": "转写模糊默认仅放宽易混组（o/u、ö/ü、t/d、k/g），a/e 及转写大小写始终严格区分；西里尔检索不区分大小写。",
+          "en": "Fuzzy matching relaxes only ambiguous pairs (o/u, ö/ü, t/d, k/g), keeping a/e and transliteration case strict; Cyrillic ignores case."
+        }
+      ]
     }
   ],
-  "note_zh": "蒙古文字、罗马字转写与键盘按键的对应关系。点击图片可放大。",
-  "note_en": "Correspondence between Mongolian letters, Roman transliteration and keyboard keys. Tap the chart to zoom.",
-  "fuzzy_zh": "这张表说明原网站的输入方式。本 App 的转写搜索不会自动转换为蒙古文；请按词条转写输入，或用蒙古文输入法输入原文。",
-  "fuzzy_en": "This chart describes input on the source website. This app does not convert transliteration into Mongolian automatically. Search using the entry’s transliteration or type Mongolian with a Mongolian keyboard."
+  "marks_title_zh": "正字法分写符号",
+  "marks_title_en": "Orthographic marks",
+  "marks": [
+    {
+      "sym": "_",
+      "title_zh": "词尾分写符",
+      "title_en": "Detached final vowel",
+      "zh": "词尾独立 a / e 与词干断开分写（χoin_a、er_e）",
+      "en": "Detached final a / e separated from the stem (χoin_a, er_e)"
+    },
+    {
+      "sym": "-",
+      "title_zh": "后缀分写符",
+      "title_en": "Detached suffix boundary",
+      "zh": "词干与分写格后缀、领属后缀的界限（xereg-ün）",
+      "en": "Boundary before a detached case or possessive suffix (xereg-ün)"
+    },
+    {
+      "sym": "(n)",
+      "title_zh": "隐性词尾 n",
+      "title_en": "Fleeting final n",
+      "zh": "词干末在变格或组合时显现的隐性 n（mori(n)）",
+      "en": "Fleeting stem-final n surfacing in inflection (mori(n))"
+    }
+  ],
+  "groups": [
+    {
+      "title_zh": "元音字母",
+      "title_en": "Vowels",
+      "rows": [
+        { "mon": "ᠠ", "altaic": "a", "kuri": "a" },
+        { "mon": "ᠡ", "altaic": "e", "kuri": "e" },
+        { "mon": "ᠢ", "altaic": "i", "kuri": "i" },
+        { "mon": "ᠣ", "altaic": "o", "kuri": "o" },
+        { "mon": "ᠤ", "altaic": "u", "kuri": "u" },
+        { "mon": "ᠥ", "altaic": "ö", "kuri": "O" },
+        { "mon": "ᠦ", "altaic": "ü", "kuri": "U" }
+      ]
+    },
+    {
+      "title_zh": "辅音字母",
+      "title_en": "Consonants",
+      "rows": [
+        { "mon": "ᠨ", "altaic": "n", "kuri": "n" },
+        { "mon": "ᠩ", "altaic": "ng", "kuri": "ng" },
+        { "mon": "ᠪ", "altaic": "b", "kuri": "b" },
+        { "mon": "ᠫ", "altaic": "p", "kuri": "p" },
+        { "mon": "ᠬ", "altaic": "χ", "kuri": "q", "note_zh": "阳性", "note_en": "back" },
+        { "mon": "ᠬ", "altaic": "x", "kuri": "k", "note_zh": "阴性", "note_en": "front" },
+        { "mon": "ᠭ", "altaic": "ɣ", "kuri": "G", "note_zh": "阳性", "note_en": "back" },
+        { "mon": "ᠭ", "altaic": "g", "kuri": "g", "note_zh": "阴性", "note_en": "front" },
+        { "mon": "ᠮ", "altaic": "m", "kuri": "m" },
+        { "mon": "ᠯ", "altaic": "l", "kuri": "l" },
+        { "mon": "ᠰ", "altaic": "s", "kuri": "s" },
+        { "mon": "ᠱ", "altaic": "š", "kuri": "S" },
+        { "mon": "ᠲ", "altaic": "t", "kuri": "t" },
+        { "mon": "ᠳ", "altaic": "d", "kuri": "d" },
+        { "mon": "ᠴ", "altaic": "č", "kuri": "c" },
+        { "mon": "ᠵ", "altaic": "ǰ", "kuri": "j" },
+        { "mon": "ᠶ", "altaic": "y", "kuri": "y" },
+        { "mon": "ᠷ", "altaic": "r", "kuri": "r" },
+        { "mon": "ᠸ", "altaic": "w", "kuri": "w" }
+      ]
+    },
+    {
+      "title_zh": "外来语音字母",
+      "title_en": "Foreign & loanword letters",
+      "rows": [
+        { "mon": "ᠧ", "altaic": "ē", "kuri": "E" },
+        { "mon": "ᠹ", "altaic": "f", "kuri": "f" },
+        { "mon": "ᠺ", "altaic": "k", "kuri": "K" },
+        { "mon": "ᠼ", "altaic": "c", "kuri": "C" },
+        { "mon": "ᠽ", "altaic": "z", "kuri": "z" },
+        { "mon": "ᠾ", "altaic": "H", "kuri": "H" },
+        { "mon": "ᠿ", "altaic": "R", "kuri": "R" },
+        { "mon": "ᡀ", "altaic": "ł", "kuri": "lh" },
+        { "mon": "ᡁ", "altaic": "ẑ", "kuri": "zh" },
+        { "mon": "ᡂ", "altaic": "ĉ", "kuri": "ch" }
+      ]
+    }
+  ]
 }

@@ -3,6 +3,7 @@
         <provider android:name=".FavoriteShareProvider" android:authorities="${applicationId}.favorites"
             android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".InputGuideActivity" android:exported="false" />
+        <activity android:name=".AppendixActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

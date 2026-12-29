@@ -10,10 +10,10 @@ OUTPUT = ROOT/'app/build/lite-assets'
 
 
 RUNTIME_FILES = (
-    'ui-en.json', 'input-guide.json', 'import-compat.json',
+    'ui-en.json', 'input-guide.json', 'appendix.json', 'import-compat.json',
     'fonts/CharisSIL-Regular.ttf', 'fonts/CircledNumbers.otf',
     'fonts/MongolianBaiti.ttf', 'fonts/LICENSE',
-    'input-guide/guide-english.png', 'input-guide/guide-chinese.png',
+    *(f'appendix-strokes/stroke_{i:02d}.png' for i in range(1, 35)),
 )
 
 

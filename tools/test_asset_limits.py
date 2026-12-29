@@ -14,6 +14,7 @@ class AssetLimitsTests(unittest.TestCase):
         self.assertNotIn('import-compat.json', caps)
         self.assertEqual(caps['ui-en.json'], 200_000)
         self.assertEqual(caps['input-guide.json'], 200_000)
+        self.assertEqual(caps['appendix.json'], 400_000)
         self.assertEqual(caps['dictionary-db-version.txt'], 1024)
 
     def test_threshold_classification_and_candidate_guard(self):

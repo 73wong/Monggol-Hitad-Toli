@@ -22,6 +22,7 @@ ASSET_SPECS = {
     'import-compat.json': {'limit': None, 'reader': 'ImportCompatibility'},
     'ui-en.json': {'limit': 200_000, 'reader': 'UiText.ensureEnglish'},
     'input-guide.json': {'limit': 200_000, 'reader': 'InputGuideActivity.loadGuide'},
+    'appendix.json': {'limit': 400_000, 'reader': 'AppendixActivity.loadData'},
     'dictionary-db-version.txt': {'limit': 1024, 'reader': 'IndexedDictionary.open/imported'},
 }
 

@@ -1,15 +1,20 @@
 package org.example.mongoldictionary;
 
 import android.app.Activity;
-import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 import org.json.*;
 
-/** Localized keyboard charts and source website instructions in Swiss monochrome styling. */
+/** Borderless Swiss-editorial transliteration and search reference guide. */
 public class InputGuideActivity extends Activity {
+    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private LinearLayout body;
     private ScrollView scroll;
     private String language;
@@ -18,15 +23,162 @@ public class InputGuideActivity extends Activity {
     private int dp(int n) { return UiTheme.dp(this, n); }
     private String tr(String zh, String en) { return language.equals("en") ? en : zh; }
 
-    private TextView text(String value, int size, int color) {
+    private void addSectionHeading(String title, boolean first) {
+        UiTheme.Palette c = UiTheme.colors(this);
+        TextView h = new TextView(this);
+        h.setText(title);
+        h.setTextSize(15.5f);
+        h.setTypeface(MEDIUM);
+        h.setLetterSpacing(0.02f);
+        h.setTextColor(c.INK);
+        h.setPadding(0, first ? dp(10) : dp(24), 0, dp(8));
+        body.addView(h, new LinearLayout.LayoutParams(-1, -2));
+
+        View rule = new View(this);
+        rule.setBackgroundColor(c.BORDER_STRONG);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, dp(1));
+        rlp.bottomMargin = dp(8);
+        body.addView(rule, rlp);
+    }
+
+    private void addEditorialSection(JSONObject section, boolean first) throws JSONException {
+        UiTheme.Palette c = UiTheme.colors(this);
+        addSectionHeading(section.getString("title_" + language), first);
+        JSONArray items = section.getJSONArray("items");
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.getJSONObject(i);
+            String lead = item.getString("lead_" + language);
+            String desc = item.getString(language);
+
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            sb.append(lead);
+            sb.setSpan(new StyleSpan(Typeface.BOLD), 0, lead.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new ForegroundColorSpan(c.INK), 0, lead.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append(language.equals("en") ? "  " : "　");
+            int descStart = sb.length();
+            sb.append(desc);
+            sb.setSpan(new ForegroundColorSpan(c.INK_BODY), descStart, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+            TextView line = new TextView(this);
+            line.setText(sb);
+            line.setTextSize(14f);
+            line.setTextIsSelectable(true);
+            line.setLineSpacing(0, 1.48f);
+            line.setPadding(0, dp(4), 0, dp(8));
+            body.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    private void addMarksSection(String title, JSONArray marks) throws JSONException {
+        UiTheme.Palette c = UiTheme.colors(this);
+        addSectionHeading(title, false);
+        for (int i = 0; i < marks.length(); i++) {
+            if (i > 0) body.addView(UiTheme.hairline(this));
+            JSONObject m = marks.getJSONObject(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(9), 0, dp(9));
+
+            TextView sym = new TextView(this);
+            sym.setText(m.getString("sym"));
+            sym.setTextSize(15.5f);
+            sym.setTypeface(Typeface.MONOSPACE);
+            sym.setTextColor(c.INK);
+            sym.setGravity(Gravity.START);
+            row.addView(sym, new LinearLayout.LayoutParams(dp(44), -2));
+
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView label = new TextView(this);
+            label.setText(m.getString("title_" + language));
+            label.setTextSize(13.5f);
+            label.setTypeface(MEDIUM);
+            label.setTextColor(c.INK);
+            col.addView(label);
+            TextView desc = new TextView(this);
+            desc.setText(m.getString(language));
+            desc.setTextSize(13f);
+            desc.setLineSpacing(0, 1.38f);
+            desc.setTextColor(c.INK_SECONDARY);
+            desc.setPadding(0, dp(2), 0, 0);
+            col.addView(desc);
+
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+            body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    private void addGroupTable(JSONObject group) throws JSONException {
+        UiTheme.Palette c = UiTheme.colors(this);
+        addSectionHeading(group.getString("title_" + language), false);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(0, dp(4), 0, dp(7));
+        head.addView(colHeader(tr("蒙古文字", "Script")), new LinearLayout.LayoutParams(0, -2, 1.15f));
+        head.addView(colHeader(tr("阿尔泰转写", "Altaic")), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(colHeader(tr("栗林均转写", "Kuribayashi")), new LinearLayout.LayoutParams(0, -2, 1f));
+        body.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        body.addView(UiTheme.hairline(this));
+
+        JSONArray rows = group.getJSONArray("rows");
+        for (int i = 0; i < rows.length(); i++) {
+            if (i > 0) body.addView(UiTheme.hairline(this));
+            JSONObject r = rows.getJSONObject(i);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(dp(40));
+            row.setPadding(0, dp(6), 0, dp(6));
+
+            String mon = r.getString("mon");
+            String note = r.optString("note_" + language, "");
+            LinearLayout monCell = new LinearLayout(this);
+            monCell.setOrientation(LinearLayout.HORIZONTAL);
+            monCell.setGravity(Gravity.CENTER);
+            VerticalTextView vtv = VerticalTextView.createHeadRail(this, mon, 23, 38, 1, 2f, 2f, 0.3f)
+                    .setInteractive(false)
+                    .setCenterVertically(true);
+            monCell.addView(vtv);
+            if (!note.isEmpty()) {
+                TextView tag = new TextView(this);
+                tag.setText(note);
+                tag.setTextSize(11);
+                tag.setTextColor(c.INK_MUTED);
+                tag.setPaddingRelative(dp(6), 0, 0, 0);
+                monCell.addView(tag);
+            }
+            row.addView(monCell, new LinearLayout.LayoutParams(0, -2, 1.15f));
+
+            TextView alt = new TextView(this);
+            alt.setText(r.getString("altaic"));
+            alt.setTextSize(17f);
+            alt.setTypeface(UiTheme.serif(this));
+            alt.setTextColor(c.INK);
+            alt.setGravity(Gravity.CENTER);
+            row.addView(alt, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            TextView kuri = new TextView(this);
+            kuri.setText(r.getString("kuri"));
+            kuri.setTextSize(14.5f);
+            kuri.setTypeface(Typeface.MONOSPACE);
+            kuri.setTextColor(c.INK_SECONDARY);
+            kuri.setGravity(Gravity.CENTER);
+            row.addView(kuri, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    private TextView colHeader(String label) {
         TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        t.setTextIsSelectable(true);
-        t.setLineSpacing(0, 1.4f);
-        t.setPadding(0, dp(6), 0, dp(6));
-        body.addView(t);
+        t.setText(label);
+        t.setTextSize(11.5f);
+        t.setTypeface(MEDIUM);
+        t.setLetterSpacing(0.03f);
+        t.setTextColor(UiTheme.colors(this).INK_MUTED);
+        t.setGravity(Gravity.CENTER);
         return t;
     }
 
@@ -49,119 +201,54 @@ public class InputGuideActivity extends Activity {
         super.onSaveInstanceState(out);
     }
 
-    static String chartFile(android.content.Context context) {
-        return UiText.language(context).equals("en") ? "guide-english.png" : "guide-chinese.png";
-    }
-
-    private void chart(String file, String description) throws Exception {
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackground(UiTheme.card(this, UiTheme.colors(this).SURFACE, UiTheme.colors(this).BORDER, UiTheme.RADIUS_CARD));
-        frame.setPadding(dp(8), dp(8), dp(8), dp(8));
-        UiTheme.clipRounded(frame, UiTheme.RADIUS_CARD);
-
-        ImageView image = new ImageView(this);
-        image.setAdjustViewBounds(true);
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setContentDescription(description);
-        try (java.io.InputStream in = getAssets().open("input-guide/" + file)) {
-            image.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in, null));
-        }
-        frame.addView(image, new FrameLayout.LayoutParams(-1, -2));
-
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.setMargins(0, dp(12), 0, dp(14));
-        body.addView(frame, params);
-
-        image.setOnClickListener(v -> {
-            android.webkit.WebView zoom = new android.webkit.WebView(this);
-            zoom.getSettings().setJavaScriptEnabled(false);
-            zoom.getSettings().setBuiltInZoomControls(true);
-            zoom.getSettings().setDisplayZoomControls(false);
-            zoom.getSettings().setSupportZoom(true);
-            zoom.getSettings().setUseWideViewPort(true);
-            zoom.getSettings().setLoadWithOverviewMode(true);
-            zoom.loadDataWithBaseURL("file:///android_asset/input-guide/",
-                "<html><head><meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=5'></head><body style='margin:0;background:white'><img alt='Keyboard chart' style='width:100%' src='" + file + "'></body></html>",
-                "text/html", "UTF-8", null);
-            android.app.AlertDialog d = new android.app.AlertDialog.Builder(this)
-                .setTitle(description).setView(zoom).setPositiveButton(tr("关闭", "Close"), null).create();
-            d.setOnDismissListener(x -> zoom.destroy());
-            d.show();
-            d.getWindow().setLayout(-1, (int) (getResources().getDisplayMetrics().heightPixels * 0.85));
-        });
-    }
-
-    private void openBrowser(String url) {
-        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
-        intent.addCategory(android.content.Intent.CATEGORY_BROWSABLE);
-        try {
-            startActivity(intent);
-        } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(this, tr("没有可用浏览器，请复制链接后打开。", "No browser available. Copy the link to open it elsewhere."), Toast.LENGTH_LONG).show();
-        }
-    }
-
     private void render() {
         language = UiText.language(this);
+        UiTheme.Palette c = UiTheme.colors(this);
         FrameLayout host = new FrameLayout(this);
-        host.setBackgroundColor(UiTheme.colors(this).BG);
+        host.setBackgroundColor(c.BG);
         LinearLayout root = UiTheme.wrapResponsive(this, host);
-        root.setPadding(dp(18), dp(10), dp(18), dp(10));
+        root.setPadding(dp(20), dp(10), dp(20), dp(10));
         setContentView(host);
 
         LinearLayout topBar = new LinearLayout(this);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(topBar, new LinearLayout.LayoutParams(-1, dp(50)));
-        topBar.addView(UiTheme.backButton(this, tr("返回", "Back"), this::finish));
+        ImageButton back = UiTheme.backButton(this, tr("返回", "Back"), this::finish);
+        back.setPaddingRelative(0, 0, dp(16), 0);
+        topBar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView barTitle = new TextView(this);
+        barTitle.setText(tr("转写与检索指南", "Transliteration & search guide"));
+        barTitle.setTextSize(19);
+        barTitle.setTypeface(MEDIUM);
+        barTitle.setTextColor(c.INK);
+        topBar.addView(barTitle, new LinearLayout.LayoutParams(0, -2, 1));
 
         scroll = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(2), dp(4), dp(2), dp(28));
+        body.setPadding(0, dp(2), 0, dp(32));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView heading = text(tr("输入与转写指南", "Input & transliteration guide"), 24, UiTheme.colors(this).INK);
-        heading.setTypeface(UiTheme.serif(this));
-        heading.setPadding(0, dp(4), 0, dp(10));
-
         try (java.io.InputStream in = getAssets().open("input-guide.json")) {
             JSONObject guide = new JSONObject(new String(DictionaryStore.read(in, 200000), java.nio.charset.StandardCharsets.UTF_8));
-            text(guide.getString("note_" + language), 15, UiTheme.colors(this).INK_BODY);
-
             JSONArray sections = guide.getJSONArray("sections");
             for (int i = 0; i < sections.length(); i++) {
-                JSONObject s = sections.getJSONObject(i);
-                TextView secTitle = text(s.getString("title_" + language), 18, UiTheme.colors(this).INK);
-                secTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-                secTitle.setPadding(0, dp(16), 0, dp(4));
-                text(s.getString(language), 15, UiTheme.colors(this).INK_BODY);
+                addEditorialSection(sections.getJSONObject(i), i == 0);
             }
-
-            chart(chartFile(this), tr("蒙古文字、转写与按键 · 点击放大", "Letters, transliteration and keys · Tap to zoom"));
-            text(guide.getString("fuzzy_" + language), 15, UiTheme.colors(this).INK_BODY);
-
-            TextView srcHeading = text(tr("原站完整说明", "Full source guide"), 18, UiTheme.colors(this).INK);
-            srcHeading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            srcHeading.setPadding(0, dp(16), 0, dp(4));
-
-            String url = guide.getString("source");
-            String sourceLabel = tr("Web 版《蒙汉词典》使用说明",
-                    "Mongolian–Chinese Dictionary · Guide to the web edition");
-            TextView link = text(sourceLabel, 15, UiTheme.colors(this).INK);
-            link.setTextIsSelectable(false);
-            link.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            link.setPaintFlags(link.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-            link.setContentDescription(tr("原站链接：点击打开，长按复制", "Source link: tap to open, long-press to copy"));
-            link.setOnClickListener(v -> openBrowser(url));
-            link.setOnLongClickListener(v -> {
-                TextCopy.copy(this, url);
-                Toast.makeText(this, tr("链接已复制", "Link copied"), Toast.LENGTH_SHORT).show();
-                return true;
-            });
-            text(tr("点击上方标题用浏览器打开，长按复制链接。", "Tap the title above to open it in your browser; long-press to copy the link."), 13, UiTheme.colors(this).INK_MUTED);
+            if (guide.has("marks")) {
+                addMarksSection(guide.getString("marks_title_" + language), guide.getJSONArray("marks"));
+            }
+            JSONArray groups = guide.getJSONArray("groups");
+            for (int i = 0; i < groups.length(); i++) {
+                addGroupTable(groups.getJSONObject(i));
+            }
         } catch (Exception e) {
-            text(tr("指南暂时无法读取。", "Could not load the guide."), 16, UiTheme.colors(this).INK_SECONDARY);
+            TextView err = new TextView(this);
+            err.setText(tr("指南暂时无法读取。", "Could not load the guide."));
+            err.setTextSize(15);
+            err.setTextColor(c.INK_SECONDARY);
+            body.addView(err);
         }
         scroll.post(() -> scroll.scrollTo(0, savedY));
     }

@@ -49,6 +49,10 @@ public final class VerticalTextView extends View {
     private final boolean useVertPunct;
     private int highlightStart = -1, highlightEnd = -1;
     private Paint searchHighlightPaint;
+    private int linkStart = -1, linkEnd = -1;
+    private Runnable inlineLinkAction;
+    private boolean tappedLink;
+    private Paint linkLinePaint;
 
     static final class Piece {
         final String text;
@@ -362,6 +366,29 @@ public final class VerticalTextView extends View {
         return super.performAccessibilityAction(action, args);
     }
 
+    private void ensureClickHandler() {
+        setOnClickListener(v -> {
+            if (tappedLink && inlineLinkAction != null) {
+                inlineLinkAction.run();
+            } else if (tapped != null) {
+                showPronunciation(tapped);
+            }
+        });
+    }
+
+    /** Marks a phrase inside vertical text as directly tappable (e.g. "参见附录") with a crisp vertical underline. */
+    public VerticalTextView setInlineLink(String phrase, Runnable action) {
+        if (phrase == null || phrase.isEmpty() || action == null) return this;
+        int idx = source.indexOf(phrase);
+        if (idx < 0) return this;
+        linkStart = idx;
+        linkEnd = idx + phrase.length();
+        inlineLinkAction = action;
+        ensureClickHandler();
+        invalidate();
+        return this;
+    }
+
     private Piece tapped;
     private android.widget.PopupWindow pronunciationPopup;
     public VerticalTextView annotate(org.json.JSONObject row) {
@@ -372,7 +399,7 @@ public final class VerticalTextView extends View {
             if (note == null) continue;
             for (Piece piece : pieces) if (piece.text.equals(note.optString("text"))) piece.ipa = note.optString("ipa");
         }
-        setOnClickListener(v -> { if (tapped != null) showPronunciation(tapped); });
+        ensureClickHandler();
         return this;
     }
 
@@ -383,13 +410,20 @@ public final class VerticalTextView extends View {
             downX = event.getX();
             downY = event.getY();
             tapped = null;
-            float padding = 8 * getResources().getDisplayMetrics().density;
+            tappedLink = false;
+            float padding = 10 * getResources().getDisplayMetrics().density;
             float dx = offsetX();
             float dy = offsetY();
             for (Piece p : pieces) {
                 float px = p.x + dx, py = p.y + dy;
-                if (p.ipa != null && event.getX() >= px - padding && event.getX() <= px + p.breadth + padding
-                        && event.getY() >= py && event.getY() <= py + p.advance) {
+                boolean inBox = event.getX() >= px - padding && event.getX() <= px + p.breadth + padding
+                        && event.getY() >= py - padding * 0.4f && event.getY() <= py + p.advance + padding * 0.4f;
+                if (!inBox) continue;
+                if (linkStart >= 0 && p.start < linkEnd && (p.start + p.text.length()) > linkStart) {
+                    tappedLink = true;
+                    break;
+                }
+                if (p.ipa != null) {
                     tapped = p;
                 }
             }
@@ -966,17 +1000,26 @@ public final class VerticalTextView extends View {
                 canvas.drawRoundRect(segL - hlPadX, segT - hlPadY, segR + hlPadX, segB + hlPadY, hlRadius, hlRadius, searchHighlightPaint);
             }
         }
+        float density = getResources().getDisplayMetrics().density;
+        int inkColor = UiTheme.colors(getContext()).INK;
+        if (linkStart >= 0 && linkLinePaint == null) {
+            linkLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            linkLinePaint.setColor(inkColor);
+            linkLinePaint.setStrokeWidth(1.25f * density);
+        }
         for (Piece piece : pieces) {
             if (piece.text.trim().isEmpty()) continue;
             float px = piece.x + dx;
             float py = piece.y + dy;
             if (clipped && (px + piece.breadth < drawClip.left || px > drawClip.right)) continue;
+            boolean isLink = linkStart >= 0 && piece.start < linkEnd && (piece.start + piece.text.length()) > linkStart;
+            int drawColor = isLink ? inkColor : piece.color;
             if (piece.isCircled) {
-                circlePaint.setColor(piece.color);
+                circlePaint.setColor(drawColor);
                 canvas.drawText(piece.display, px + piece.drawDx, py + piece.drawDy, circlePaint);
             } else if (piece.layout != null) {
-                paint.setColor(piece.color);
-                mongolPaint.setColor(piece.color);
+                paint.setColor(drawColor);
+                mongolPaint.setColor(drawColor);
                 canvas.save();
                 if (piece.sideways) {
                     float spineDx = spineShift(piece);
@@ -988,11 +1031,14 @@ public final class VerticalTextView extends View {
                 piece.layout.draw(canvas);
                 canvas.restore();
             } else {
-                paint.setColor(piece.color);
-                paint.setFakeBoldText(piece.bold);
+                paint.setColor(drawColor);
+                paint.setFakeBoldText(piece.bold || isLink);
                 canvas.drawText(piece.display, px + piece.drawDx, py + piece.drawDy, paint);
             }
-            if (piece.ipa != null) {
+            if (isLink) {
+                float lx = px + piece.breadth + 1.5f * density;
+                canvas.drawLine(lx, py + density, lx, py + piece.advance - density, linkLinePaint);
+            } else if (piece.ipa != null) {
                 canvas.drawLine(px + piece.breadth, py, px + piece.breadth, py + piece.advance, ipaMarkerPaint);
             }
         }

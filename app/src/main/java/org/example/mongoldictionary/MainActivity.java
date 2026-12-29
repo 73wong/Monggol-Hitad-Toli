@@ -90,6 +90,20 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        String openId = intent.getStringExtra("open_entry_id");
+        if (openId != null && !openId.isEmpty()) {
+            intent.removeExtra("open_entry_id");
+            if (loaded) {
+                JSONObject target = findById(openId);
+                if (target != null) {
+                    settingsOpen = false;
+                    beforeSettings = null;
+                    beforeSettingsView = null;
+                    detailScreen.detail(target);
+                    return;
+                }
+            }
+        }
         if ("settings".equals(intent.getStringExtra("destination"))) {
             if (loaded) settingsPage();
         } else if (settingsOpen) {
@@ -186,6 +200,12 @@ public class MainActivity extends Activity {
     }
 
     void openInputGuide() { hideKeyboard(); startActivity(new android.content.Intent(this, InputGuideActivity.class)); }
+    void openAppendix(String strokeId) {
+        hideKeyboard();
+        android.content.Intent intent = new android.content.Intent(this, AppendixActivity.class);
+        if (strokeId != null && !strokeId.isEmpty()) intent.putExtra(AppendixActivity.EXTRA_STROKE_ID, strokeId);
+        startActivity(intent);
+    }
 
     void home() { results.show(); }
 

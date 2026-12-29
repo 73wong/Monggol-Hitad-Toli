@@ -244,6 +244,10 @@ final class DetailScreen extends DictionaryScreen {
         final VerticalTextView defView = new VerticalTextView(host, defSource, richDef ? 19 : 20, defHeightDp, true)
                 .setTrimHeight(richDef ? 120 : 96)
                 .annotate(e);
+        if (defSource.contains("参见附录")) {
+            final String strokeId = AppendixActivity.strokeIdForEntry(host, key(e));
+            defView.setInlineLink("参见附录", () -> host.openAppendix(strokeId));
+        }
         String activeQuery = host.results == null ? "" : host.results.currentQuery();
         if (!activeQuery.trim().isEmpty()) {
             int[] hit = SearchRules.definitionFocus(
