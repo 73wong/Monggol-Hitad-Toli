@@ -10,7 +10,7 @@ import tempfile
 
 from restore_data import ASSETS, ROOT, digest
 
-REPO = '73wong/mongolian-chinese-dictionary'
+REPO = '73wong/Monggol-Hitad-Toli'
 VOICE = 'toli-voice-v2.zip'
 FILES = ('toli-full.apk', 'toli-lite.apk', VOICE, 'dictionary.db')
 UPLOAD = (*FILES, 'SHA256SUMS')

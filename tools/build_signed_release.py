@@ -127,8 +127,8 @@ def main():
             checks.verify_published(args.verify_dir, 'v' + info[2])
         return
     checks.check_release_pin(ROOT, info[2])
-    for cmd in (['tools/preflight_repo.py'], ['tools/restore_data.py', '--check'],
-                ['-m', 'unittest', 'discover', '-s', 'tools']):
+    for cmd in (['tools/preflight_repo.py'], ['-m', 'unittest', 'discover', '-s', 'tools'],
+                ['tools/check_dictionary.py']):
         subprocess.run([sys.executable, '-B', *cmd], cwd=ROOT, check=True)
     for path in (SIGNER, KEYS / 'legacy.p12', KEYS / 'release.p12', KEYS / 'lineage.bin'):
         if not path.is_file():

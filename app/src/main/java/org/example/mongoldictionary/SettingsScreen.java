@@ -13,7 +13,6 @@ import java.util.List;
 import org.json.JSONObject;
 
 final class SettingsScreen extends DictionaryScreen {
-    private static final String PROJECT = "https://github.com/73wong/mongolian-chinese-dictionary";
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final Object FAVORITES_COUNT = new Object();
     int audioCount = -1;
@@ -162,7 +161,7 @@ final class SettingsScreen extends DictionaryScreen {
         }
         LinearLayout about = header(content, tr("关于 Toli"), BuildConfig.VERSION_NAME);
         setting(about, tr("数据来源与致谢"), null, this::sources);
-        description(about, tr("GitHub 项目"), "73wong / mongolian-chinese-dictionary", PROJECT);
+        description(about, tr("GitHub 项目"), EntryFeedback.REPOSITORY.replace("/", " / "), EntryFeedback.PROJECT);
     }
 
     private void inventory(LinearLayout data) {

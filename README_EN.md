@@ -2,7 +2,7 @@
 
 An offline dictionary for Android. Look up words in traditional Mongolian script, Mongolian Cyrillic, Latin transliteration or Chinese.
 
-[中文说明](README.md) · [Downloads](https://github.com/73wong/mongolian-chinese-dictionary/releases) · [Building from source](docs/building.md) · [Sources and acknowledgments](docs/data-sources-en.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[中文说明](README.md) · [Downloads](https://github.com/73wong/Monggol-Hitad-Toli/releases) · [Building from source](docs/building.md) · [Sources and acknowledgments](docs/data-sources-en.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 | Search for mori | Horse · mori(n) | Book · nom | Livestock · mal |
 | :---: | :---: | :---: | :---: |
@@ -13,7 +13,7 @@ An offline dictionary for Android. Look up words in traditional Mongolian script
 ## Downloads
 
 <!-- BEGIN GENERATED DOWNLOADS -->
-[Download v1.8.0](https://github.com/73wong/mongolian-chinese-dictionary/releases/tag/v1.8.0) · [Release notes](docs/releases/v1.8.0.md)
+[Download v1.8.0](https://github.com/73wong/Monggol-Hitad-Toli/releases/tag/v1.8.0) · [Release notes](docs/releases/v1.8.0.md)
 
 Full includes all recordings. Lite users who already imported the v2 voice pack can keep using it.
 

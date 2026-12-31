@@ -1,0 +1,5 @@
+# Keep byte-pinned assets and executable scripts identical on Windows and Unix.
+/app/src/main/assets/import-compat.json -text
+/.githooks/* text eol=lf
+*.sh text eol=lf
+/gradlew text eol=lf

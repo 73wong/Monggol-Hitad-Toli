@@ -10,7 +10,9 @@ import org.json.JSONObject;
 
 /** User-reviewed handoff to GitHub; no credentials or automatic issue submission. */
 final class EntryFeedback {
- static final String URL="https://github.com/73wong/mongolian-chinese-dictionary/issues/new";
+ static final String REPOSITORY = "73wong/Monggol-Hitad-Toli";
+ static final String PROJECT = "https://github.com/" + REPOSITORY;
+ static final String URL = PROJECT + "/issues/new";
  static String clip(String value,int count){int length=value.codePointCount(0,value.length());return length<=count?value:value.substring(0,value.offsetByCodePoints(0,count))+"…";}
  static Uri issueUri(String title,String body){return Uri.parse(URL).buildUpon().appendQueryParameter("title",title).appendQueryParameter("body",body).build();}
  static void show(Activity a,JSONObject entry){

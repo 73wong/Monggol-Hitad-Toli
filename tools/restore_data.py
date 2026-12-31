@@ -38,6 +38,16 @@ def verify(path, assets, manifest):
         db.execute('SELECT pos,field,n,c,f,fc FROM search_values LIMIT 1').fetchone()
 
 
+def verify_installed(pin=None):
+    if pin is None:
+        pin = json.loads((ROOT / 'data/manifest.json').read_bytes())
+    path = ASSETS / 'dictionary.db'
+    verify(path, ASSETS, pin)
+    if (ASSETS / 'dictionary-db-version.txt').read_text().strip() != pin['database_sha256']:
+        raise ValueError('Incorrect version marker')
+    return path
+
+
 def install(source, assets, manifest):
     with tempfile.TemporaryDirectory(dir=assets.parent) as tmp:
         staged = Path(tmp) / 'dictionary.db'
@@ -84,11 +94,9 @@ if __name__ == '__main__':
         parser.error('--test-stats requires --check')
     pin = json.loads((ROOT / 'data/manifest.json').read_bytes())
     if args.check:
-        verify(ASSETS / 'dictionary.db', ASSETS, pin)
-        if (ASSETS / 'dictionary-db-version.txt').read_text().strip() != pin['database_sha256']:
-            raise ValueError('Incorrect version marker')
+        path = verify_installed(pin)
         if args.test_stats:
-            stats = catalog_counts(ASSETS / 'dictionary.db')
+            stats = catalog_counts(path)
             args.test_stats.parent.mkdir(parents=True, exist_ok=True)
             args.test_stats.write_text(json.dumps(stats), encoding='ascii')
     else:

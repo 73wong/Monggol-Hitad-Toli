@@ -20,6 +20,11 @@ HANDOFF*.md
 CLAUDE.md
 AGENTS.md
 INTERNAL_*.md
+STATUS.md
+ROADMAP.md
+/.githooks/post-commit
+/.githooks/post-merge
+/.githooks/post-checkout
 correspondence/
 letters/
 *.eml

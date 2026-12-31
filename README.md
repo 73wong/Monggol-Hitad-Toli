@@ -2,7 +2,7 @@
 
 一款离线使用的 Android 蒙汉词典。支持传统蒙古文、西里尔蒙古文、拉丁转写和汉语检索。
 
-[English](README_EN.md) · [下载](https://github.com/73wong/mongolian-chinese-dictionary/releases) · [版本说明](docs/releases/v1.8.0.md) · [数据来源与致谢](docs/data-sources.md) · [反馈问题](https://github.com/73wong/mongolian-chinese-dictionary/issues)
+[English](README_EN.md) · [下载](https://github.com/73wong/Monggol-Hitad-Toli/releases) · [版本说明](docs/releases/v1.8.0.md) · [数据来源与致谢](docs/data-sources.md) · [反馈问题](https://github.com/73wong/Monggol-Hitad-Toli/issues)
 
 | 搜索 mori | 马 · mori(n) | 书 · nom | 牲畜 · mal |
 | :---: | :---: | :---: | :---: |
@@ -91,7 +91,7 @@ Toli 的大部分词头、拉丁转写、音标、汉语释义和录音整理自
 手机是 Android 8.0 或更新版本就行。没有广告，不用注册。
 
 <!-- BEGIN GENERATED DOWNLOADS -->
-| [下载 v1.8.0](https://github.com/73wong/mongolian-chinese-dictionary/releases/tag/v1.8.0) | 大小 | 怎么选 |
+| [下载 v1.8.0](https://github.com/73wong/Monggol-Hitad-Toli/releases/tag/v1.8.0) | 大小 | 怎么选 |
 | --- | ---: | --- |
 | `toli-full.apk` | 253.6 MB | 想听读音，装这一个就够了 |
 | `toli-lite.apk` | 18.3 MB | 词库一样完整，省去录音 |
@@ -116,7 +116,7 @@ Toli 的大部分词头、拉丁转写、音标、汉语释义和录音整理自
 
 ## 纠错
 
-发现错漏，可以点词条右上角的反馈按钮，也可以[在 GitHub 上告诉我](https://github.com/73wong/mongolian-chinese-dictionary/issues)。
+发现错漏，可以点词条右上角的反馈按钮，也可以[在 GitHub 上告诉我](https://github.com/73wong/Monggol-Hitad-Toli/issues)。
 
 ## 源码与许可
 
