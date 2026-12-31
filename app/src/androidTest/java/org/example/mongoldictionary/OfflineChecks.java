@@ -9,14 +9,14 @@ public final class OfflineChecks {
   Context isolated=new ContextWrapper(context){@Override public File getFilesDir(){return dir;} @Override public File getCacheDir(){return dir;}};
   try {
    DictionaryStore store=new DictionaryStore(isolated);List<JSONObject> rows=store.load();
-   ImportChecks.require(rows.size()==ImportChecks.bundledCount(isolated),"bundled dictionary count");
+   ImportChecks.require(rows.size()==ImportChecks.expected("entries"),"bundled dictionary count");
    int mand=0,mend=0,audio=0;JSONObject sample=null;
    for(JSONObject row:rows){
     if(SearchRules.matches(row,"mand",2,0,false,false))mand++;
     if(SearchRules.matches(row,"mend",2,0,false,false))mend++;
     if(!ReferenceDefinitions.audioFile(row).isEmpty()){ImportChecks.require(store.hasAudio(row),"missing bundled recording");audio++;if("kereg".equals(row.optString("transliteration")))sample=row;}
    }
-   ImportChecks.require(audio==25916,"Expected 25916 playable entries including references, got "+audio);
+   ImportChecks.require(audio==ImportChecks.expected("playable"),"Incorrect playable count including references: "+audio);
    ImportChecks.require(((IndexedDictionary)rows).countAudio()==audio,"Settings and playable entries disagree");
    ImportChecks.require(mand==15&&mend==11,"Unexpected prefix counts: mand="+mand+", mend="+mend);
    ImportChecks.require(!new File(dir,"audio").exists(),"audio inventory must not copy files");

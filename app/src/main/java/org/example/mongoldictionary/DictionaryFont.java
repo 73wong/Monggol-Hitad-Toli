@@ -24,6 +24,15 @@ final class DictionaryFont {
     static boolean part(char c) {
         return (c >= '\u1800' && c <= '\u18af') || c == '\u202f' || c == '\u200c' || c == '\u200d';
     }
+    // Mongolian Baiti for TH-Fonts stores these two pre-turned outlines at ASCII positions.
+    // Keep punctuation out of part(): that predicate also controls spelling and selection.
+    static String sentenceMark(String text, int index) {
+        char c = text.charAt(index);
+        if (c != '?' && c != '!' && c != '？' && c != '！') return null;
+        if (index == 0 || !part(text.charAt(index - 1))) return null;
+        return c == '?' || c == '？' ? "?" : "!";
+    }
+
     static boolean isCircledSense(int cp) {
         return (cp >= 0x2460 && cp <= 0x2473)
                 || (cp >= 0x3251 && cp <= 0x325f)
@@ -53,6 +62,7 @@ final class DictionaryFont {
                 if (!part(text.charAt(i))) { i++; continue; }
                 int start = i++;
                 while (i < text.length() && part(text.charAt(i))) i++;
+                if (i < text.length() && (text.charAt(i) == '?' || text.charAt(i) == '!')) i++;
                 result.setSpan(new FontSpan(face), start, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 if (Math.abs(monScale - 1f) > 0.01f) {
                     result.setSpan(new RelativeSizeSpan(monScale), start, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -78,7 +88,7 @@ final class DictionaryFont {
             // Bold only non-Mongolian matched segments; use true Source Han Serif CN SemiBold for CJK.
             for (int i = matchStart; i < matchEnd;) {
                 char c = text.charAt(i);
-                if (part(c)) { i++; continue; }
+                if (part(c) || sentenceMark(text, i) != null) { i++; continue; }
                 boolean cjk = c >= '\u2e80';
                 int start = i++;
                 while (i < matchEnd && !part(text.charAt(i)) && ((text.charAt(i) >= '\u2e80') == cjk)) i++;

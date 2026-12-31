@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import sqlite3
@@ -9,6 +10,15 @@ ASSETS = ROOT / "app" / "src" / "main" / "assets"
 
 
 class ReferenceAssetsTests(unittest.TestCase):
+    def test_mongolian_baiti_for_sentence_marks(self):
+        # Other builds under this name can have upright ASCII punctuation.
+        font = ASSETS / "fonts" / "MongolianBaiti.ttf"
+        self.assertEqual(
+            hashlib.sha256(font.read_bytes()).hexdigest(),
+            "8e9a0f14aa73e66c1134d16d24063c5824df9d6c3e7e212359911a35e037f92e",
+            "Mongolian Baiti changed. Verify sentence marks against docs/building.md.",
+        )
+
     def test_appendix_links_images_phonetics_and_tags_match_live_db(self):
         appx = json.loads((ASSETS / "appendix.json").read_text(encoding="utf-8"))
         db_path = ASSETS / "dictionary.db"
@@ -23,6 +33,8 @@ class ReferenceAssetsTests(unittest.TestCase):
         finally:
             conn.close()
 
+        # Same precedence as ReferenceDefinitions.text(), including resolved cross-references.
+        definitions = {eid: e.get("resolved_definition", e["definition"]) for eid, e in by_id.items()}
         # 1. All 34 strokes: valid entry_id, existing PNG plate, complete Cyrillic & IPA
         strokes = appx["strokes"]
         self.assertEqual(len(strokes), 34)
@@ -38,6 +50,12 @@ class ReferenceAssetsTests(unittest.TestCase):
             alias_eid = s.get("alias_entry_id")
             if alias_eid:
                 self.assertIn(alias_eid, by_id, f"Dangling stroke alias_entry_id {alias_eid} on {sid}")
+            for target in filter(None, (eid, alias_eid)):
+                self.assertEqual(appx["entry_to_stroke"].get(target), sid)
+                senses = re.findall(r"([一-\u9fff]+)[(（]蒙古文字母笔[画划]名称[。，]参见附录[)）]",
+                                    definitions[target])
+                self.assertEqual(len(senses), 1, (sid, target, senses))
+                self.assertIn(senses[0], re.split("[（）、]", s["zh"]), (sid, target))
 
         # 2. Every '参见附录' entry in dictionary.db must resolve in entry_to_stroke -> valid stroke_XX or "" (strokes tab top)
         e2s = appx["entry_to_stroke"]
@@ -45,19 +63,47 @@ class ReferenceAssetsTests(unittest.TestCase):
             self.assertIn(eid, by_id, f"Dangling entry_to_stroke key: {eid}")
             if sid:
                 self.assertIn(sid, stroke_ids, f"Invalid stroke target {sid} for {eid}")
-        for eid, e in by_id.items():
-            if "参见附录" in (e.get("definition") or ""):
-                self.assertIn(eid, e2s, f"Unmapped 参见附录 entry in appendix.json: {eid} ({e.get('transliteration')})")
+        for eid, definition in definitions.items():
+            if "参见附录" in definition:
+                self.assertIn(eid, e2s, f"Unmapped 参见附录 entry in appendix.json: {eid}")
 
         # 3. Every locative word must resolve to live DB with non-empty Cyrillic & IPA
+        total = focused = multiple = 0
         for grp in appx["locatives"]:
             for form in grp["forms"]:
                 for w in form["words"]:
                     self.assertIn(w["id"], by_id, f"Dangling locative entry_id: {w}")
                     self.assertTrue(w.get("mon") and w.get("tr") and w.get("cyr") and w.get("ipa"), f"Incomplete locative word: {w}")
 
+                    self.assertEqual(w["mon"], by_id[w["id"]]["mongolian"])
+                    # An explicit empty list is a reviewed whole-entry link. A changed
+                    # or ambiguously numbered definition needs a new review.
+                    focus = w["focus"]
+                    self.assertIsInstance(focus, list)
+                    total += 1
+                    focused += bool(focus)
+                    multiple += len(focus) > 1
+                    text = definitions[w["id"]]
+                    positions = []
+                    for key in focus:
+                        tag, marker, gloss = re.fullmatch(r"(〔[^〕]+〕)([①-⑳]?)(.+)", key).groups()
+                        self.assertEqual(text.count(tag), 1, key)
+                        start = text.index(tag) + len(tag)
+                        block = text[start:].split("〔", 1)[0]
+                        if marker:
+                            self.assertEqual(block.count(marker), 1, key)
+                            start += block.index(marker) + 1
+                            block = block.split(marker, 1)[1]
+                        else:
+                            self.assertEqual(len(focus), 1)
+                            self.assertTrue(text.startswith(key + "〔"), key)
+                        self.assertEqual(re.split(r"[①-⑳：:。；;◇]", block, 1)[0].strip(), gloss, w["tr"])
+                        positions.append(start)
+                    self.assertEqual(positions, sorted(set(positions)), w["tr"])
+        self.assertEqual((total, focused, multiple), (117, 68, 14))
+
         # 4. Every listed POS / register / domain tag must actually exist in dictionary.db (zero dead tags)
-        all_defs = "\n".join((e.get("definition") or "") for e in by_id.values())
+        all_defs = "\n".join(definitions.values())
         for sec in ("pos", "register", "domains"):
             for item in appx[sec]:
                 self.assertIn(item["tag"], all_defs, f"Dead tag in appendix.{sec}: {item['tag']}")

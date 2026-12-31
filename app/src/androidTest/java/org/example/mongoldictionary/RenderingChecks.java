@@ -20,12 +20,15 @@ public class RenderingChecks extends LocalImport {
     private boolean performanceOnly;
     private boolean offlineOnly;
     private boolean importMode;
-    private boolean guideOnly;
+    private boolean guideOnly, appendixOnly, linkAuditOnly;
     private boolean storageOnly;
     private boolean searchOnly;
-    private boolean navigationOnly;
+    private boolean navigationOnly, rotationOnly;
     private boolean streamingOnly, oldSnapshotOnly;
     @Override public void onCreate(Bundle arguments) {
+        rotationOnly = arguments != null && "true".equals(arguments.getString("rotationOnly"));
+        linkAuditOnly = arguments != null && "true".equals(arguments.getString("linkAuditOnly"));
+        appendixOnly = arguments != null && "true".equals(arguments.getString("appendixOnly"));
         typographyOnly = arguments != null && "true".equals(arguments.getString("typographyOnly"));
         oldSnapshotOnly = arguments != null && "true".equals(arguments.getString("oldSnapshotOnly"));
         transfersOnly = arguments != null && "true".equals(arguments.getString("transfersOnly"));
@@ -34,6 +37,24 @@ public class RenderingChecks extends LocalImport {
         if(importMode){super.onStart();return;}
         Bundle result = new Bundle();
         try {
+            ImportChecks.loadCounts(getContext());
+            if (rotationOnly) {
+                NavigationChecks.rotation(this);
+                result.putString("stream", "PASS: rotation kept reading anchors and history across linked entries\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (linkAuditOnly) {
+                result.putString("stream", SenseChecks.audit(getTargetContext()) + "\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
+            if (appendixOnly) {
+                SenseChecks.regression(IndexedDictionary.open(getTargetContext()));
+                result.putString("stream", AppendixChecks.run(this) + "\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if (typographyOnly) {
                 result.putString("stream", DefinitionLayoutChecks.render(this) + "\n");
                 finish(Activity.RESULT_OK, result);
@@ -57,7 +78,7 @@ public class RenderingChecks extends LocalImport {
             if(searchOnly){SearchChecks.run();GuideChecks.run(getTargetContext());result.putString("stream","Fuzzy search and language checks passed.\n");finish(Activity.RESULT_OK,result);return;}
             if(storageOnly){ImportChecks.run(getTargetContext());String metrics=StorageScaleChecks.run(getTargetContext());result.putString("stream","Storage checks passed: "+metrics+"\n");finish(Activity.RESULT_OK,result);return;}
             GuideChecks.run(getTargetContext());
-            if(guideOnly){result.putString("stream","Guide checks passed: Chinese, English, system language and both images.\n");finish(Activity.RESULT_OK,result);return;}
+            if(guideOnly){result.putString("stream","Guide checks passed: Chinese, English, system language and bilingual tables.\n");finish(Activity.RESULT_OK,result);return;}
             SearchChecks.run();
             {
                 Throwable[] bracketError={null};

@@ -60,17 +60,37 @@ def install(source, assets, manifest):
         version.replace(assets / version.name)
 
 
+def catalog_counts(path):
+    # Compute the Android fixture independently from the Java reader, on the
+    # pinned SQLite snapshot. Linked entries can share one audio file.
+    entries = expanded = playable = 0
+    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
+        for payload, in db.execute('SELECT payload FROM entries'):
+            row = json.loads(payload)
+            entries += 1
+            expanded += 'resolved_definition' in row
+            playable += any(row.get(key, '').strip() for key in ('audio_file', 'resolved_audio_file'))
+    return dict(entries=entries, expanded=expanded, playable=playable)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--check', action='store_true')
     group.add_argument('source', type=Path, nargs='?')
+    parser.add_argument('--test-stats', type=Path, help='Write verified Android test counts')
     args = parser.parse_args()
+    if args.test_stats and not args.check:
+        parser.error('--test-stats requires --check')
     pin = json.loads((ROOT / 'data/manifest.json').read_bytes())
     if args.check:
         verify(ASSETS / 'dictionary.db', ASSETS, pin)
         if (ASSETS / 'dictionary-db-version.txt').read_text().strip() != pin['database_sha256']:
             raise ValueError('Incorrect version marker')
+        if args.test_stats:
+            stats = catalog_counts(ASSETS / 'dictionary.db')
+            args.test_stats.parent.mkdir(parents=True, exist_ok=True)
+            args.test_stats.write_text(json.dumps(stats), encoding='ascii')
     else:
         install(args.source, ASSETS, pin)
     print('Verified finished dictionary:', pin['entries'], pin['database_sha256'])

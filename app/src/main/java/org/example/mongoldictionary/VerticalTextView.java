@@ -48,6 +48,7 @@ public final class VerticalTextView extends View {
     private boolean interactive = true;
     private final boolean useVertPunct;
     private int highlightStart = -1, highlightEnd = -1;
+    private int[] extraHighlights;
     private Paint searchHighlightPaint;
     private static final class InlineLink {
         final Runnable action;
@@ -62,6 +63,7 @@ public final class VerticalTextView extends View {
         final String display;
         final boolean sideways;
         final boolean isCircled;
+        final String mongolianMark;
         final Layout layout;
         final float advance, breadth;
         final float drawDx, drawDy; // Offset from (x, y) to drawText origin for upright glyphs
@@ -73,10 +75,11 @@ public final class VerticalTextView extends View {
         InlineLink drawnLink;
         InlineLink hitLink;
 
-        Piece(Context context, String text, String glyphs, boolean sideways, TextPaint paint, TextPaint mongolPaint, TextPaint circlePaint,
+        Piece(Context context, String text, String glyphs, String mongolianMark, float markShift, boolean sideways, TextPaint paint, TextPaint mongolPaint, TextPaint circlePaint,
               float uprightHeight, float baselineOffset, float circleUprightH, float circleBaseline, float textSizePx, int color, boolean bold, boolean useVertPunct) {
             this.text = text;
             this.sideways = sideways;
+            this.mongolianMark = mongolianMark;
             this.isCircled = !sideways && !glyphs.isEmpty() && DictionaryFont.isCircledSense(glyphs.codePointAt(0));
             this.color = color;
             this.bold = bold;
@@ -88,6 +91,16 @@ public final class VerticalTextView extends View {
                 this.breadth = Math.max(1f, circlePaint.measureText(this.display));
                 this.drawDx = 0f;
                 this.drawDy = circleBaseline;
+            } else if (mongolianMark != null) {
+                // The dot is on the right in this font. A quarter turn puts it below the stem.
+                // Ink extends past the font advance, so position by the rotated bounds.
+                this.layout = null;
+                Rect ink = new Rect();
+                mongolPaint.getTextBounds(mongolianMark, 0, 1, ink);
+                this.advance = Math.max(0.68f * uprightHeight, ink.width() + 0.24f * textSizePx);
+                this.breadth = textSizePx;
+                this.drawDx = advance * 0.5f - ink.exactCenterX();
+                this.drawDy = -breadth * 0.5f - ink.exactCenterY() - markShift;
             } else if (!sideways) {
                 this.layout = null;
                 float w = Math.max(1f, paint.measureText(this.display));
@@ -125,7 +138,7 @@ public final class VerticalTextView extends View {
                         this.drawDy = -b.top + 0.08f * textSizePx;
                     }
                 } else if (display.length() == 1 && UPRIGHT_PUNCT.indexOf(display.charAt(0)) >= 0 && hasInk) {
-                    // Measure the displayed punctuation, not the width of the source semicolon.
+                    // Center the visible ink of the displayed punctuation.
                     float pad = (display.equals("◇") ? 0.4f : 0.24f) * textSizePx;
                     this.advance = Math.max(0.68f * uprightHeight, b.height() + pad);
                     this.breadth = w;
@@ -208,6 +221,7 @@ public final class VerticalTextView extends View {
         boolean inPos = false, inDomain = false, inExample = false;
         int annotationParenDepth = 0;
         int offset = 0;
+        float niruguCenter = Float.NaN;
         String typeset = highlightSyntax ? definitionSymbols(text) : text;
         int primaryColor = UiTheme.colors(getContext()).INK;
         int secondaryColor = UiTheme.colors(getContext()).INK_SECONDARY;
@@ -251,8 +265,27 @@ public final class VerticalTextView extends View {
             boolean sideways = balancedMaxCols > 0
                     ? (!"\n".equals(token) && !isWhitespace(token))
                     : isSideways(cp);
-            String original = typeset == text ? token : text.substring(offset, offset + token.length());
-            Piece piece = new Piece(context, original, token, sideways, paint, mongolPaint, circlePaint,
+            // Each replacement starts an upright token. Reuse all untouched slices.
+            String original = typeset == text || token.charAt(0) == text.charAt(offset)
+                    ? token : text.substring(offset, offset + token.length());
+            String mark = highlightSyntax && token.length() == 1
+                    ? DictionaryFont.sentenceMark(text, offset) : null;
+            float markShift = 0;
+            if (mark != null && !pieces.isEmpty()) {
+                Piece word = pieces.get(pieces.size() - 1);
+                if (word.sideways && word.layout != null) {
+                    // U+180A is the connecting stroke. After rotation its baseline offset
+                    // determines the word's spine, independently of loops and side bearings.
+                    if (Float.isNaN(niruguCenter)) {
+                        Rect stroke = new Rect();
+                        mongolPaint.getTextBounds("\u180A", 0, 1, stroke);
+                        niruguCenter = stroke.exactCenterY();
+                    }
+                    markShift = word.breadth * .5f + spineShift(word)
+                            - word.layout.getLineBaseline(0) - niruguCenter;
+                }
+            }
+            Piece piece = new Piece(context, original, token, mark, markShift, sideways, paint, mongolPaint, circlePaint,
                     uprightHeight, baselineOffset, circleUprightH, circleBaseline, textSizePx, color, bold, useVertPunct);
             piece.start = offset;
             offset += token.length();
@@ -315,10 +348,49 @@ public final class VerticalTextView extends View {
 
     /** Highlights a matched source character range [start, end) inside the vertical view. */
     public VerticalTextView highlightRange(int start, int end) {
+        extraHighlights = null;
         this.highlightStart = start;
         this.highlightEnd = end;
         invalidate();
         return this;
+    }
+
+    void highlightRanges(int[] ranges) {
+        highlightRange(ranges[0], ranges[1]);
+        if (ranges.length > 2) extraHighlights = ranges;
+    }
+
+    private boolean highlighted(Piece piece) {
+        int end = piece.start + piece.text.length();
+        if (piece.start < highlightEnd && end > highlightStart) return true;
+        if (extraHighlights != null) {
+            for (int i = 2; i < extraHighlights.length; i += 2)
+                if (piece.start < extraHighlights[i+1] && end > extraHighlights[i]) return true;
+        }
+        return false;
+    }
+
+    // Anchor at the first legible column, even after a font or viewport change.
+    int readingAnchor(int x) {
+        Rect visible = new Rect();
+        boolean onScreen = getLocalVisibleRect(visible);
+        if (!onScreen && x == 0) return -1;
+        for (Piece p : pieces) {
+            if (p.x + offsetX() + p.breadth / 2 < x || p.text.trim().isEmpty()) continue;
+            if (!onScreen || p.y + offsetY() + p.advance / 2 >= visible.top) return p.start;
+        }
+        return -1;
+    }
+
+    Rect anchorBounds(int anchor) {
+        if (anchor < 0) return null;
+        for (Piece p : pieces) {
+            if (p.start <= anchor && anchor < p.start + p.text.length()) {
+                int x = Math.round(p.x + offsetX()), y = Math.round(p.y + offsetY());
+                return new Rect(x, y, x + Math.round(p.breadth), y + Math.round(p.advance));
+            }
+        }
+        return null;
     }
 
     /** Returns the left X coordinate of the first highlighted piece, or -1 if none. */
@@ -330,6 +402,22 @@ public final class VerticalTextView extends View {
             if (p.start < highlightEnd && pEnd > highlightStart) return p.x + offsetX();
         }
         return -1f;
+    }
+
+    /** Bring the sense label into both scroll containers, even on short screens. */
+    void revealTemporaryHighlight() {
+        Rect bounds = new Rect();
+        for (Piece p : pieces) {
+            if (p.start >= highlightEnd || p.start + p.text.length() <= highlightStart) continue;
+            int x = Math.round(p.x + offsetX()), y = Math.round(p.y + offsetY());
+            bounds.union(x, y, x + Math.round(p.breadth), y + Math.round(p.advance));
+        }
+        if (!bounds.isEmpty()) {
+            int pad = Math.round(textSizePx * .4f);
+            bounds.inset(-pad, -pad);
+            requestRectangleOnScreen(bounds, true);
+        }
+        postDelayed(() -> highlightRange(-1, -1), 2600);
     }
 
     public float getContentWidth() {
@@ -515,19 +603,24 @@ public final class VerticalTextView extends View {
 
     /** One-to-one substitutions only. The original string still owns every selection offset. */
     static String definitionSymbols(String text) {
+        return definitionSymbols(text, true);
+    }
+
+    static String definitionSymbols(String text, boolean vertical) {
         StringBuilder changed = null;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
             char shown = c;
             if (c == ';') {
                 shown = '；';
-            } else if (i > 0 && (c == '?' || c == '!')) {
+            } else if (i > 0 && (c == '?' || c == '!' || c == '？' || c == '！')) {
+                String mark = DictionaryFont.sentenceMark(text, i);
                 int prev = text.codePointBefore(i);
-                if (Character.isIdeographic(prev) || prev == ')' || prev == '）')
-                    shown = c == '?' ? '？' : '！';
-            } else if (i > 0 && (c == '？' || c == '！') && DictionaryFont.part(text.charAt(i - 1))) {
-                // Keep a Mongolian sentence ending in its word's run.
-                shown = c == '？' ? '?' : '!';
+                // Fullwidth tokens allow vertical wrapping to bind a separate mark to the word.
+                // In a horizontal preview the font span draws the original Baiti outline directly.
+                if (mark != null && !vertical) shown = mark.charAt(0);
+                else if (mark != null || Character.isIdeographic(prev) || prev == ')' || prev == '）')
+                    shown = c == '?' || c == '？' ? '？' : '！';
             }
             if (c != shown) {
                 if (changed == null) changed = new StringBuilder(text);
@@ -1014,7 +1107,7 @@ public final class VerticalTextView extends View {
             boolean hasSeg = false;
             for (Piece piece : pieces) {
                 if (piece.text.trim().isEmpty()) continue;
-                boolean hit = piece.start < highlightEnd && (piece.start + piece.text.length()) > highlightStart;
+                boolean hit = highlighted(piece);
                 if (!hit) continue;
                 float px = piece.x + dx;
                 float py = piece.y + dy;
@@ -1057,6 +1150,13 @@ public final class VerticalTextView extends View {
             if (piece.isCircled) {
                 circlePaint.setColor(drawColor);
                 canvas.drawText(piece.display, px + piece.drawDx, py + piece.drawDy, circlePaint);
+            } else if (piece.mongolianMark != null) {
+                mongolPaint.setColor(drawColor);
+                canvas.save();
+                canvas.translate(px, py);
+                canvas.rotate(90);
+                canvas.drawText(piece.mongolianMark, piece.drawDx, piece.drawDy, mongolPaint);
+                canvas.restore();
             } else if (piece.layout != null) {
                 paint.setColor(drawColor);
                 mongolPaint.setColor(drawColor);

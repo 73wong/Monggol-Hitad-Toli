@@ -9,9 +9,17 @@ import java.util.*;
 import java.util.zip.*;
 
 public final class ImportChecks {
-    // Pinned finished catalog for the release under test.
-    static int bundledCount(Context app) throws Exception {
-        return 53_087;
+    private static JSONObject counts;
+
+    static void loadCounts(Context test) throws Exception {
+        try (android.util.JsonReader reader = new android.util.JsonReader(new InputStreamReader(
+                test.getAssets().open("catalog-counts.json"), StandardCharsets.UTF_8))) {
+            counts = (JSONObject) DictionaryStore.readValue(reader);
+        }
+    }
+
+    static int expected(String name) throws JSONException {
+        return counts.getInt(name);
     }
     static void require(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     static byte[] zip(String csv, String path,byte[] audio) throws Exception {
@@ -28,7 +36,7 @@ public final class ImportChecks {
         File directory=new File(app.getCacheDir(),"import-check-"+UUID.randomUUID());require(directory.mkdirs(),"test directory");
         Context isolated=new ContextWrapper(app){@Override public File getFilesDir(){return directory;}};
         try {
-            DictionaryStore store=new DictionaryStore(isolated);List<JSONObject> all=store.load();require(all.size()==ImportChecks.bundledCount(isolated),"asset count");
+            DictionaryStore store=new DictionaryStore(isolated);List<JSONObject> all=store.load();require(all.size()==expected("entries"),"asset count");
             // The CSV preview accepts up to 300 files. Exercise a bounded real slice.
             List<JSONObject> original=new ArrayList<>(all.subList(0,75));
             Set<String> ids=new HashSet<>();for(JSONObject row:original)require(ids.add(row.getString("id")),"unique permanent IDs");
@@ -88,14 +96,23 @@ public final class ImportChecks {
             }
             try(InputStream in=tests.getAssets().open("sample-audio.zip")){plan=store.preview(in,missing);}
             require(plan.updated==21&&plan.added==0&&plan.audioAdded==21,"21 recordings mapped to existing IDs");
-            store.commit(plan);int count=0;
+            // Reconciliation can add unrelated supplemental entries with audio.
+            // Verify each imported ID and its recording, not a catalog-wide total.
+            Map<String, String> recordings = new HashMap<>();
+            for (JSONObject row : plan.rows) recordings.put(row.getString("id"), row.getString("audio_file"));
+            require(recordings.size() == 21, "Unexpected sample IDs");
+            store.commit(plan);
             for(JSONObject row:store.load()) {
-                File file=store.audio(row);if(file==null)continue;
+                String expected = recordings.remove(row.getString("id"));
+                if (expected == null) continue;
+                require(expected.equals(row.optString("audio_file")), "Changed recording for " + row.getString("id"));
+                File file = store.audio(row);
+                require(file != null, "Missing recording for " + row.getString("id"));
                 android.media.MediaPlayer player=new android.media.MediaPlayer();
-                try {player.setDataSource(file.getAbsolutePath());player.prepare();require(player.getDuration()>0,"empty audio: "+row.optString("transliteration"));count++;}
+                try {player.setDataSource(file.getAbsolutePath());player.prepare();require(player.getDuration()>0,"empty audio: "+row.optString("transliteration"));}
                 finally {player.release();}
             }
-            require(count==21,"all audio decoded");
+            require(recordings.isEmpty(), "Missing imported IDs " + recordings.keySet());
         } finally {delete(dir);}
     }
     public static void checkExpansion(Context app, Context tests) throws Exception {

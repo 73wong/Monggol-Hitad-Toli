@@ -92,4 +92,16 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 bash tools/android_checks.sh
 ```
 
-单独检查导航时运行 `bash tools/android_checks.sh navigationOnly`。测试覆盖从设置返回时保留搜索状态，以及从详情返回时恢复查询内容和列表滚动位置。
+默认回归包含附录和导航。构建测试 APK 时，Gradle 从经过摘要校验的成品库生成词条、展开释义和可播放词条的预期数量。多个词条可引用同一录音，因此可播放词条数与语音文件数可以不同。
+
+- `bash tools/android_checks.sh appendixOnly` 检查笔画、时位词、指定义项和歧义回退。
+- `bash tools/android_checks.sh navigationOnly` 检查搜索、分页、多层返回、阅读位置和 Activity 重建后的查词记录。
+- `bash tools/android_checks.sh rotationOnly` 在允许旋转的手机模拟器上核对横竖屏切换和返回后的阅读位置。
+- `bash tools/android_checks.sh linkAuditOnly` 单独遍历内置词库，统计已解析链接、定位及多义项数量。可用 `adb exec-out run-as org.example.mongoldictionary cat cache/sense-links.jsonl` 读取调试结果。每行依次记录来源 ID、链接起止位置、目标 ID 和高亮区间数组。区间使用当前显示文本的 UTF-16 偏移，左闭右开。空数组表示打开全文。
+
+### 蒙文句末标点
+
+- 搜索摘要和竖排释义中，紧跟蒙文的全角、半角问号和感叹号统一用随包的 `MongolianBaiti.ttf` 原字形，与蒙文正文同字号、同字重，不额外加粗。这个版本的字形位于 `U+003F` 和 `U+0021`。汉语和拉丁文本沿用各自的排版。
+- 竖排时圆点朝下，标点的可见轮廓水平居中于前一个蒙文词的字脊。按该词的基线、实际偏移和连接笔画 `U+180A` 计算中轴。禁止按列框居中或写死像素补偿。
+- 字形映射只用于显示。保留原始 Unicode、检索和复制内容。
+- `tools/test_reference_assets.py` 校验字体文件。默认 Android 回归中的 `DefinitionLayoutChecks` 检查混排、复制及 15、19、24 sp 下的实际像素，标点中心与字脊偏差不得超过 1.5 px。改动排版后还应在词条详情中复核问句和感叹句。

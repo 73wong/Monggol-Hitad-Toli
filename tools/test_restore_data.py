@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from restore_data import ASSETS, ROOT, digest, install, verify
+from restore_data import ASSETS, ROOT, catalog_counts, digest, install, verify
 
 
 class FinishedDictionaryTests(unittest.TestCase):
@@ -25,6 +25,16 @@ class FinishedDictionaryTests(unittest.TestCase):
             db.execute('CREATE TABLE search_values(pos, field, n, c, f, fc)')
         self.pin = json.loads((ROOT / 'data/manifest.json').read_bytes())
         self.pin.update(entries=1, database_sha256=digest(self.source))
+
+    def test_android_counts_include_shared_recordings_once_per_entry(self):
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("ALTER TABLE entries ADD COLUMN payload TEXT DEFAULT '{}'")
+            for index, row in enumerate([
+                    {"audio_file": "a", "resolved_audio_file": "b"},
+                    {"audio_file": "", "resolved_audio_file": "a", "resolved_definition": "x"},
+                    {"audio_file": " "}], 1):
+                db.execute("INSERT INTO entries VALUES (?, ?)", (index, json.dumps(row)))
+        self.assertEqual(catalog_counts(self.source), dict(entries=4, expanded=1, playable=2))
 
     def test_offline_install_and_integrity(self):
         install(self.source, self.assets, self.pin)

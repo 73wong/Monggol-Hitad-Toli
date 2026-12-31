@@ -99,7 +99,8 @@ final class SearchUiChecks {
                 check(desc(a.root,"ᠮᠣᠩᠭᠣᠯ ᠬᠢᠲᠠᠳ ᠲᠣᠯᠢ")!=null,"Wordmark missing");
                 check(text(a.root,"Monggol Hitad Toli")==null,"Redundant Latin heading");
                 check(text(a.root,"蒙汉词典")==null,"Redundant heading");
-                check(text(a.root,"输入指南")==null && text(a.root,"输入与转写指南")==null,"Duplicate guide");
+                check(text(a.root,"输入指南")==null && text(a.root,"输入与转写指南")==null
+                        && text(a.root,"转写与检索指南")==null,"Duplicate guide");
                 check((Integer)field(a.results,"scope")==0 && (Integer)field(a.results,"matchMode")==3,"Legacy Chinese scope not normalized");
                 check(prefs.getInt("scope",-1)==0 && prefs.getInt("match",-1)==3,"Legacy scope persisted");
                 check(((View)field(a.results,"filterDrawerHolder")).getVisibility()==View.GONE,"Inline drawer should default closed");
@@ -128,7 +129,8 @@ final class SearchUiChecks {
                 screenshot(a,a.getWindow().getDecorView(),"search-home-zh.png");
                 bounds(a.root);
                 a.results.startupMenu.performClick();
-                check(text(a.root,"输入与转写指南")!=null,"Guide missing in settings");
+                check(text(a.root,"转写与检索指南")!=null && text(a.root,"词典附录")!=null,
+                        "Guide or appendix missing in settings");
                 check(desc(a.root,"返回") instanceof ImageButton && shownText(a.root,"返回")==null,
                         "Settings back control must be an accessible icon");
                 check(text(a.root,"设置").getParent()==desc(a.root,"返回").getParent(),"Settings title must share the back bar");

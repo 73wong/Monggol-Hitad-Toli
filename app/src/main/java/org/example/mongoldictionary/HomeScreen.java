@@ -68,6 +68,16 @@ final class HomeScreen extends DictionaryScreen {
     private final android.os.Handler searchHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService searchWorker = java.util.concurrent.Executors.newSingleThreadExecutor();
     private volatile int searchGeneration;
+    private boolean pendingSearch;
+
+    // Settings reattaches the existing list. Resume a cancelled load without
+    // discarding the scroll position or disabling pagination of a completed one.
+    void resumeAfterSettings() {
+        if (pendingSearch) {
+            rememberScroll();
+            refresh();
+        }
+    }
 
     void exitSearch() {
         host.hideKeyboard();
@@ -80,7 +90,6 @@ final class HomeScreen extends DictionaryScreen {
     }
 
     void cancel() {
-        moreAvailable = false;
         searchGeneration++;
         searchHandler.removeCallbacksAndMessages(null);
     }
@@ -419,6 +428,7 @@ final class HomeScreen extends DictionaryScreen {
                 if (view != list || !moreAvailable || shown == 0 || first + shown < total - 6) return;
                 // ListView can call onScroll while laying out. Schedule at most one next page.
                 moreAvailable = false;
+                pendingSearch = true;
                 int generation = searchGeneration;
                 searchHandler.post(() -> {
                     if (generation != searchGeneration || view != list) return;
@@ -687,7 +697,7 @@ final class HomeScreen extends DictionaryScreen {
 
     static String formatListDefinition(String raw) {
         if (raw.isEmpty()) return raw;
-        raw = VerticalTextView.definitionSymbols(raw);
+        raw = VerticalTextView.definitionSymbols(raw, false);
         if (raw.indexOf('；') >= 0) raw = raw.replace(" ；", "；").replace("； ", "；");
         StringBuilder sb = new StringBuilder(raw.length() + 4);
         for (int i = 0; i < raw.length(); i++) {
@@ -992,6 +1002,7 @@ final class HomeScreen extends DictionaryScreen {
         updateFavoritesChip();
         updateQuickFilterBar();
 
+        pendingSearch = true;
         final int generation = ++searchGeneration;
         searchHandler.removeCallbacksAndMessages(null);
         final String requested = query;
@@ -1042,6 +1053,7 @@ final class HomeScreen extends DictionaryScreen {
                     host.runOnUiThread(() -> {
                         if (generation != searchGeneration || host.isFinishing() || host.isDestroyed()) return;
                         count.setText(favRows.isEmpty() ? tr("还没有收藏词条。") : tr("收藏生词：") + favRows.size() + tr(" 条"));
+                        pendingSearch = false;
                         bindList(favRows, items);
                     });
                 });
@@ -1051,6 +1063,7 @@ final class HomeScreen extends DictionaryScreen {
                 visible.clear();
                 list.setAdapter(null);
                 if (clearHistoryButton != null) clearHistoryButton.setVisibility(View.GONE);
+                pendingSearch = false;
                 count.setText("");
                 return;
             }
@@ -1067,6 +1080,7 @@ final class HomeScreen extends DictionaryScreen {
                     if (generation != searchGeneration || host.isFinishing() || host.isDestroyed()) return;
                     count.setText(histRows.isEmpty() ? "" : tr("最近查词"));
                     if (clearHistoryButton != null) clearHistoryButton.setVisibility(histRows.isEmpty() ? View.GONE : View.VISIBLE);
+                    pendingSearch = false;
                     bindList(histRows, items);
                 });
             });
@@ -1127,6 +1141,7 @@ final class HomeScreen extends DictionaryScreen {
                 } else {
                     bindList(matches, items);
                 }
+                pendingSearch = false;
                 moreAvailable = more;
             });
         }), append ? 0 : 120);

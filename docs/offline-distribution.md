@@ -47,7 +47,7 @@ tools/build_distributions.sh
 
 ## 回归测试
 
-指定独立模拟器序列号，使用对应版本的测试 APK。脚本按 instrumentation 结束码判定成功。默认九组在全量版运行，包括成品库导入回放、搜索对照和 7 万条存储压力测试。可追加运行 `tools/android_checks.sh transfersOnly streamingOnly` 检查导出、参见和收藏迁移。轻量版的 `voiceOnly` 测试另需准备旧 v1 和当前 v2 两个语音包。
+指定独立模拟器序列号，使用对应版本的测试 APK。脚本按 instrumentation 结束码判定成功。默认十组在全量版运行，包括附录与义项定位、成品库导入回放、搜索对照和 7 万条存储压力测试。可追加运行 `tools/android_checks.sh transfersOnly streamingOnly` 检查导出、参见和收藏迁移。轻量版的 `voiceOnly` 测试另需准备旧 v1 和当前 v2 两个语音包。
 
 ```sh
 export ANDROID_SERIAL=emulator-5582

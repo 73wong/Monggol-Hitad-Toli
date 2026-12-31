@@ -13,7 +13,7 @@ public final class PerformanceChecks {
   JSONObject reference=null;int expanded=0;
   for(JSONObject row:first){if(row.has("resolved_definition"))expanded++;if(row.optString("id").equals("entry-273dfce2-17d2-5da8-bb58-3fe2f03b42be"))reference=row;}
   if(reference==null||!ReferenceDefinitions.text(reference).contains("弓子")||!reference.optString("definition").startsWith("⇒")||reference.has("audio_file"))throw new AssertionError("Reference overlay/original/audio");
-  if(expanded!=8369)throw new AssertionError("Resolved definitions: "+expanded);
+  if(expanded!=ImportChecks.expected("expanded"))throw new AssertionError("Resolved definitions: "+expanded);
   java.util.Map<String,JSONObject> ids=new java.util.HashMap<>();for(JSONObject row:first)if(ids.put(row.optString("id"),row)!=null)throw new AssertionError("Duplicate ID");
   String revolution="entry-0db6ab5b-fa91-53f1-bcd8-4419f9269cdf";
   if(!"qubisqal".equals(ids.get(revolution).getString("transliteration")))throw new AssertionError("Print correction");

@@ -1,6 +1,7 @@
 package org.example.mongoldictionary;
 
 import android.graphics.Typeface;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,9 +13,52 @@ import org.json.*;
 final class DetailScreen extends DictionaryScreen {
     DetailScreen(MainActivity host) { super(host); }
 
+    private ScrollView page;
+    private HorizontalScrollView columns;
+    private VerticalTextView definition;
+    private boolean fromSearch;
+    private Bundle restoring;
+
+    void detach() {
+        page = null;
+        columns = null;
+        definition = null;
+        restoring = null;
+    }
+
+    Bundle position() {
+        if (restoring != null) return restoring;
+        Bundle state = new Bundle();
+        state.putString("id", host.detailId);
+        state.putBoolean("search", fromSearch);
+        if (definition != null) {
+            state.putInt("text", definition.source.hashCode());
+            state.putInt("x", columns.getScrollX());
+            state.putInt("y", page.getScrollY());
+            state.putInt("viewport", page.getHeight());
+            state.putInt("width", definition.getWidth());
+            state.putInt("height", definition.getHeight());
+            state.putInt("anchor", definition.readingAnchor(columns.getScrollX()));
+        }
+        return state;
+    }
+
     void detail(JSONObject e) {
-        host.detailId = key(e);
         host.recordHistory(key(e));
+        render(e, true, null, null);
+    }
+
+    void open(JSONObject e, int[] focus) {
+        host.recordHistory(key(e));
+        render(e, false, focus, null);
+    }
+
+    void restore(JSONObject e, Bundle state) {
+        render(e, state.getBoolean("search"), null, state);
+    }
+
+    private void render(JSONObject e, boolean search, int[] focus, Bundle saved) {
+        host.detailId = key(e);
         host.audio.stopAudio();
         host.details = true;
         host.shell();
@@ -260,11 +304,18 @@ final class DetailScreen extends DictionaryScreen {
         for (CrossReferences.ResolvedRef ref : crossRefs) {
             defView.addInlineLink(ref.drawStart, ref.drawEnd, ref.hitStart, ref.hitEnd, () -> {
                 defView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                host.openLinkedEntry(ref.target);
+                host.openLinkedEntry(ref.target, ref.focus);
             });
         }
-        String activeQuery = (host.results == null || !host.detailBackStack.isEmpty()) ? "" : host.results.currentQuery();
-        if (!activeQuery.trim().isEmpty()) {
+        fromSearch = search;
+        page = scroll;
+        columns = panel;
+        definition = defView;
+        restoring = saved;
+        String activeQuery = search ? host.results.currentQuery() : "";
+        if (focus != null) {
+            defView.highlightRanges(focus);
+        } else if (!activeQuery.trim().isEmpty()) {
             int[] hit = SearchRules.definitionFocus(
                     e, defView.source,
                     activeQuery,
@@ -288,9 +339,29 @@ final class DetailScreen extends DictionaryScreen {
         panel.setOnScrollChangeListener((v, x, y, oldX, oldY) -> updateHint.run());
         panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateHint.run());
         panel.post(() -> {
+            if (definition != defView) return;
+            restoring = null;
+            if (saved != null && saved.getInt("text") == defView.source.hashCode()) {
+                int x = saved.getInt("x"), y = saved.getInt("y");
+                if (saved.getInt("viewport") != scroll.getHeight() || saved.getInt("width") != defView.getWidth()
+                        || saved.getInt("height") != defView.getHeight()) {
+                    android.graphics.Rect anchor = defView.anchorBounds(saved.getInt("anchor"));
+                    if (anchor != null) {
+                        if (x > 0) x = Math.max(0, anchor.left - dp(4));
+                        scroll.offsetDescendantRectToMyCoords(defView, anchor);
+                        // A shorter window can leave the entire definition below the fold.
+                        if (anchor.top < y || anchor.bottom > y + scroll.getHeight())
+                            y = Math.max(0, anchor.top - scroll.getHeight() / 5);
+                    }
+                }
+                panel.scrollTo(x, 0);
+                scroll.scrollTo(0, y);
+                return;
+            }
             float hlX = defView.getHighlightX();
             if (hlX >= 0f) {
                 panel.scrollTo(Math.max(0, Math.round(hlX - panel.getWidth() * 0.3f)), 0);
+                if (focus != null) defView.revealTemporaryHighlight();
             }
         });
         defContainer.addView(panel, new LinearLayout.LayoutParams(-1, -2));

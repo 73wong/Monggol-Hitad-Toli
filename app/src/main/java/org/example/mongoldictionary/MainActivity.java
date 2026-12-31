@@ -24,15 +24,15 @@ public class MainActivity extends Activity {
     final FavoriteTransfers favoriteTransfers = new FavoriteTransfers(this);
     boolean details, settingsOpen;
     String detailId;
-    final ArrayDeque<String> detailBackStack = new ArrayDeque<>();
-    int returnAppendixTab = AppendixActivity.SECTION_NONE;
-    int returnAppendixScroll;
-    boolean returnAppendixDirect;
+    // Only small view-state snapshots go into savedInstanceState. Never retain
+    // an Activity, the definition string or the full JSON for every visit.
+    private final ArrayDeque<Bundle> detailBackStack = new ArrayDeque<>();
+    private Bundle pendingDetail;
     LinearLayout root;
     View beforeSettingsView;
     LinearLayout beforeSettings;
     private String beforeSettingsLanguage, beforeSettingsTranslit;
-    private boolean beforeSettingsDetails;
+    private Bundle beforeSettingsDetail;
     boolean loaded;
 
     int dp(int n) { return UiTheme.dp(this, n); }
@@ -50,13 +50,19 @@ public class MainActivity extends Activity {
     void closeSettings() {
         settingsOpen = false;
         getIntent().removeExtra("destination");
-        if (beforeSettingsView != null && beforeSettings != null
+        Bundle prior = beforeSettingsDetail;
+        beforeSettingsDetail = null;
+        JSONObject entry = prior == null ? null : findById(prior.getString("id"));
+        if (entry != null) {
+            detailScreen.restore(entry, prior);
+        } else if (beforeSettingsView != null && beforeSettings != null
                 && UiText.language(this).equals(beforeSettingsLanguage)
                 && TransliterationDisplay.style(this).equals(beforeSettingsTranslit)) {
             hostFrame = (FrameLayout) beforeSettingsView;
             root = beforeSettings;
-            details = beforeSettingsDetails;
+            details = false;
             setContentView(beforeSettingsView);
+            results.resumeAfterSettings();
         } else {
             home();
         }
@@ -91,33 +97,50 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    private boolean openRequestedEntry(android.content.Intent intent) {
+        String openId = intent.getStringExtra("open_entry_id");
+        if (openId == null || openId.isEmpty()) return false;
+        intent.removeExtra("open_entry_id");
+        JSONObject target = findById(openId);
+        if (target == null) return false;
+        int tab = intent.getIntExtra("return_appendix_tab", AppendixActivity.SECTION_NONE);
+        int selection = intent.getIntExtra(AppendixActivity.EXTRA_SELECTION, 0);
+        int form = intent.getIntExtra(AppendixActivity.EXTRA_FORM, -1);
+        intent.removeExtra(AppendixActivity.EXTRA_FORM);
+        if (details) push(detailScreen.position());
+        else if (beforeSettingsDetail != null) push(beforeSettingsDetail);
+        else if (pendingDetail != null) push(pendingDetail);
+        else detailBackStack.clear();
+        pendingDetail = null;
+        beforeSettingsDetail = null;
+        settingsOpen = false;
+        beforeSettings = null;
+        beforeSettingsView = null;
+        if (tab >= AppendixActivity.SECTION_INDEX && tab <= AppendixActivity.TAB_LOCATIVES) {
+            Bundle frame = new Bundle();
+            frame.putInt(AppendixActivity.EXTRA_TAB, tab);
+            frame.putInt(AppendixActivity.EXTRA_SELECTION, selection);
+            frame.putInt(AppendixActivity.EXTRA_SCROLL_Y, intent.getIntExtra("return_appendix_scroll", 0));
+            frame.putBoolean(AppendixActivity.EXTRA_OPENED_DIRECTLY, intent.getBooleanExtra("return_appendix_direct", false));
+            push(frame);
+        }
+        intent.removeExtra(AppendixActivity.EXTRA_SELECTION);
+        intent.removeExtra("return_appendix_tab");
+        intent.removeExtra("return_appendix_scroll");
+        intent.removeExtra("return_appendix_direct");
+        int[] focus = null;
+        if (tab == AppendixActivity.TAB_STROKES)
+            focus = AppendixActivity.strokeSense(this, selection, openId, ReferenceDefinitions.text(target));
+        else if (tab == AppendixActivity.TAB_LOCATIVES)
+            focus = AppendixActivity.locativeSense(this, selection, form, target);
+        detailScreen.open(target, focus);
+        return true;
+    }
+
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        String openId = intent.getStringExtra("open_entry_id");
-        if (openId != null && !openId.isEmpty()) {
-            intent.removeExtra("open_entry_id");
-            int retTab = intent.getIntExtra("return_appendix_tab", AppendixActivity.SECTION_NONE);
-            int retScroll = intent.getIntExtra("return_appendix_scroll", 0);
-            boolean retDirect = intent.getBooleanExtra("return_appendix_direct", false);
-            intent.removeExtra("return_appendix_tab");
-            intent.removeExtra("return_appendix_scroll");
-            intent.removeExtra("return_appendix_direct");
-            if (loaded) {
-                JSONObject target = findById(openId);
-                if (target != null) {
-                    settingsOpen = false;
-                    beforeSettings = null;
-                    beforeSettingsView = null;
-                    detailBackStack.clear();
-                    returnAppendixTab = retTab;
-                    returnAppendixScroll = retScroll;
-                    returnAppendixDirect = retDirect;
-                    detailScreen.detail(target);
-                    return;
-                }
-            }
-        }
+        if (loaded && openRequestedEntry(intent)) return;
         if ("settings".equals(intent.getStringExtra("destination"))) {
             if (loaded) settingsPage();
         } else if (settingsOpen) {
@@ -134,20 +157,17 @@ public class MainActivity extends Activity {
         results.restore(state);
         settingsOpen = state != null && state.getBoolean("settingsOpen");
         if (state != null) {
-            ArrayList<String> savedStack = state.getStringArrayList("detailBackStack");
-            if (savedStack != null) detailBackStack.addAll(savedStack);
-            returnAppendixTab = state.getInt("returnAppendixTab", AppendixActivity.SECTION_NONE);
-            returnAppendixScroll = state.getInt("returnAppendixScroll", 0);
-            returnAppendixDirect = state.getBoolean("returnAppendixDirect", false);
+            ArrayList<Bundle> saved = state.getParcelableArrayList("detailFrames");
+            if (saved != null) detailBackStack.addAll(saved);
+            pendingDetail = state.getBundle("currentDetail");
         }
-        String openEntryExtra = getIntent().getStringExtra("open_entry_id");
-        if (openEntryExtra != null) getIntent().removeExtra("open_entry_id");
-        String restoreDetail = state != null ? state.getString("detailId") : openEntryExtra;
+        String restoreDetail = pendingDetail == null ? null : pendingDetail.getString("id");
         store = new DictionaryStore(this);
         final boolean restoreSettings = settingsOpen;
         final Set<String> startupFavorites = new HashSet<>(favorites);
         final boolean needsMigration = !prefs.getBoolean("migratedV1", false);
-        home();
+        // Keep the restored navigation stack and appendix selection until the DB is ready.
+        results.show();
         new Thread(() -> {
             try {
                 List<JSONObject> loadedRows = store.load();
@@ -172,11 +192,15 @@ public class MainActivity extends Activity {
                         MainActivity.this.loaded = true;
                         if (results.startupMenu != null) results.startupMenu.setEnabled(true);
                         boolean showSettings = restoreSettings || "settings".equals(getIntent().getStringExtra("destination"));
-                        if (!showSettings && restoredEntry != null) detailScreen.detail(restoredEntry);
-                        else {
-                            results.refresh();
+                        if (!openRequestedEntry(getIntent())) {
+                            if (restoredEntry != null) detailScreen.restore(restoredEntry, pendingDetail);
+                            else {
+                                detailBackStack.clear();
+                                results.refresh();
+                            }
                             if (showSettings) settingsPage();
                         }
+                        pendingDetail = null;
                         favoriteTransfers.onLoaded();
                     } catch (Exception e) { loadError(); }
                 });
@@ -192,6 +216,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout hostFrame;
     void shell() {
+        detailScreen.detach();
         results.cancel();
         hostFrame = new FrameLayout(this);
         hostFrame.setBackgroundColor(UiTheme.colors(this).BG);
@@ -239,58 +264,51 @@ public class MainActivity extends Activity {
 
     void home() {
         detailBackStack.clear();
-        returnAppendixTab = AppendixActivity.SECTION_NONE;
-        returnAppendixScroll = 0;
-        returnAppendixDirect = false;
+        beforeSettingsDetail = null;
+        pendingDetail = null;
         results.show();
     }
 
-    void openLinkedEntry(JSONObject target) {
-        if (target == null) return;
-        String nextId = key(target);
-        if (detailId != null && !detailId.isEmpty() && !detailId.equals(nextId)) {
-            if (detailBackStack.size() >= 32) detailBackStack.removeFirst();
-            detailBackStack.addLast(detailId);
+    private void push(Bundle frame) {
+        if (detailBackStack.size() >= 32) detailBackStack.removeFirst();
+        detailBackStack.addLast(frame);
+    }
+
+    void openLinkedEntry(JSONObject target, int[] focus) {
+        if (target == null || key(target).equals(detailId)) return;
+        push(detailScreen.position());
+        detailScreen.open(target, focus);
+    }
+
+    private boolean restorePreviousEntry() {
+        while (!detailBackStack.isEmpty() && detailBackStack.peekLast().containsKey("id")) {
+            Bundle frame = detailBackStack.removeLast();
+            JSONObject previous = findById(frame.getString("id"));
+            if (previous != null) {
+                detailScreen.restore(previous, frame);
+                return true;
+            }
         }
-        detailScreen.detail(target);
+        return false;
     }
 
     void navigateBackFromDetail() {
-        while (!detailBackStack.isEmpty()) {
-            String prevId = detailBackStack.removeLast();
-            JSONObject prev = findById(prevId);
-            if (prev != null) {
-                detailScreen.detail(prev);
-                return;
-            }
-        }
-        if (returnAppendixTab >= AppendixActivity.SECTION_INDEX) {
-            int tab = returnAppendixTab;
-            int scrollY = returnAppendixScroll;
-            boolean direct = returnAppendixDirect;
-            returnAppendixTab = AppendixActivity.SECTION_NONE;
-            returnAppendixScroll = 0;
-            returnAppendixDirect = false;
-            // Keep Settings behind the restored Appendix when opened from Settings -> Appendix.
-            if (!direct) settingsPage();
-            else home();
-            android.content.Intent intent = new android.content.Intent(this, AppendixActivity.class)
-                    .putExtra(AppendixActivity.EXTRA_TAB, tab)
-                    .putExtra(AppendixActivity.EXTRA_SCROLL_Y, scrollY)
-                    .putExtra(AppendixActivity.EXTRA_OPENED_DIRECTLY, direct);
-            startActivity(intent);
-            return;
-        }
-        home();
+        if (restorePreviousEntry()) return;
+        if (detailBackStack.isEmpty()) { home(); return; }
+        Bundle appendix = detailBackStack.removeLast();
+        // Restore the page underneath the appendix too (entry -> plate -> entry).
+        if (!restorePreviousEntry()) home();
+        if (!appendix.getBoolean(AppendixActivity.EXTRA_OPENED_DIRECTLY)) settingsPage();
+        startActivity(new android.content.Intent(this, AppendixActivity.class).putExtras(appendix));
     }
 
     void settingsPage() {
         if (!settingsOpen) {
-            beforeSettingsView = hostFrame;
-            beforeSettings = root;
+            beforeSettingsView = details ? null : hostFrame;
+            beforeSettings = details ? null : root;
             beforeSettingsLanguage = UiText.language(this);
             beforeSettingsTranslit = TransliterationDisplay.style(this);
-            beforeSettingsDetails = details;
+            beforeSettingsDetail = details ? detailScreen.position() : null;
         }
         audio.stopAudio();
         results.closeDrawerImmediately();
@@ -330,16 +348,11 @@ public class MainActivity extends Activity {
     @Override public void onSaveInstanceState(Bundle out) {
         results.save(out);
         out.putBoolean("settingsOpen", settingsOpen);
-        if (details) {
-            out.putString("detailId", detailId);
-            if (!detailBackStack.isEmpty()) {
-                out.putStringArrayList("detailBackStack", new ArrayList<>(detailBackStack));
-            }
-            if (returnAppendixTab >= AppendixActivity.SECTION_INDEX) {
-                out.putInt("returnAppendixTab", returnAppendixTab);
-                out.putInt("returnAppendixScroll", returnAppendixScroll);
-                out.putBoolean("returnAppendixDirect", returnAppendixDirect);
-            }
+        Bundle current = details ? detailScreen.position() :
+                (settingsOpen ? beforeSettingsDetail : pendingDetail);
+        if (current != null) {
+            out.putBundle("currentDetail", current);
+            out.putParcelableArrayList("detailFrames", new ArrayList<>(detailBackStack));
         }
         super.onSaveInstanceState(out);
     }

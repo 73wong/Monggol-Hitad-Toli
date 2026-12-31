@@ -16,17 +16,21 @@ final class CrossReferences {
     // Mongolian letters + format controls (excluding U+1800..U+180A punctuation like birga/full-stop).
     private static final String MON_CHAR = "[\\u180b-\\u180f\\u1820-\\u18af\\u202f\\u200c\\u200d]";
     private static final String MON_PHRASE = MON_CHAR + "+(?: " + MON_CHAR + "+)*(?:\\(\\u180a?\\u1828\\))?";
-    private static final Pattern CANJIAN_PATTERN = Pattern.compile(
-            "参见\\s*(" + MON_PHRASE + ")(?:\\s*/(\\d+))?"
-    );
-    private static final String TONG_ITEM_NC = "(?:" + MON_PHRASE + "(?:\\s*/\\d+)?(?:\\s*[\\u2460-\\u2473])?)";
+    private static final String HEAD = "(" + MON_PHRASE + ")(?:\\s*/(\\d{1,6})(?!\\d))?";
+    private static final String QUALIFIER = "(?:\\s*(" + SenseTargets.POS + "))?(?:\\s*(" + SenseTargets.NUMBERS + "))?";
+    static final Pattern ORIGINAL = Pattern.compile("[⇒→＝][ \\t　]*" + HEAD + QUALIFIER);
+    static final Pattern CANJIAN_PATTERN = Pattern.compile("参见[ \\t　]*" + HEAD);
+    static final Pattern SEE_SENSE = Pattern.compile("(?:\\s*(" + SenseTargets.POS + "))?\\s*("
+            + SenseTargets.NUMBERS + ")(?=\\s*(?:[)）。；;，,、]|$))");
+    private static final String TONG_ITEM_NC = MON_PHRASE + "(?:\\s*/\\d{1,6})?(?:\\s*" + SenseTargets.POS
+            + ")?(?:\\s*" + SenseTargets.NUMBERS + ")?";
     private static final Pattern TONG_BLOCK_PATTERN = Pattern.compile(
-            "\\uFF08同\\s*(" + TONG_ITEM_NC + "(?:\\s*[、，,]\\s*" + TONG_ITEM_NC + ")*)\\uFF09"
-                    + "|\\(同\\s*(" + TONG_ITEM_NC + "(?:\\s*[、，,]\\s*" + TONG_ITEM_NC + ")*)\\)"
-    );
-    private static final Pattern TONG_ITEM_PATTERN = Pattern.compile(
-            "(" + MON_PHRASE + ")(?:\\s*/(\\d+))?(?:\\s*([\\u2460-\\u2473]))?"
-    );
+            "[（(]同[ \\t　]*(" + TONG_ITEM_NC + "(?:\\s*[、，,]\\s*" + TONG_ITEM_NC + ")*)[）)]");
+    private static final Pattern TONG_ITEM_PATTERN = Pattern.compile(HEAD + QUALIFIER);
+
+    static int homograph(String value) { return value == null ? 0 : Integer.parseInt(value); }
+    static String marks(String value) { return value == null ? "" : value.replaceAll("\\s+", ""); }
+
     private static final Pattern OPT_N_SUFFIX = Pattern.compile("\\(\\u180a?\\u1828\\)$");
     private static final Pattern HOMOGRAPH_SUFFIX = Pattern.compile("/\\d+$");
 
@@ -36,13 +40,15 @@ final class CrossReferences {
         final int drawStart;
         final int drawEnd;
         final JSONObject target;
+        final int[] focus;
 
-        ResolvedRef(int hitStart, int hitEnd, int drawStart, int drawEnd, JSONObject target) {
+        ResolvedRef(int hitStart, int hitEnd, int drawStart, int drawEnd, JSONObject target, int[] focus) {
             this.hitStart = hitStart;
             this.hitEnd = hitEnd;
             this.drawStart = drawStart;
             this.drawEnd = drawEnd;
             this.target = target;
+            this.focus = focus;
         }
     }
 
@@ -59,12 +65,13 @@ final class CrossReferences {
 
     private static final class TongItem {
         final int drawStart, drawEnd, homograph;
-        final String rawTarget, senseMark;
-        TongItem(int drawStart, int drawEnd, String rawTarget, int homograph, String senseMark) {
+        final String rawTarget, pos, senseMark;
+        TongItem(int drawStart, int drawEnd, String rawTarget, int homograph, String pos, String senseMark) {
             this.drawStart = drawStart;
             this.drawEnd = drawEnd;
             this.rawTarget = rawTarget;
             this.homograph = homograph;
+            this.pos = pos;
             this.senseMark = senseMark;
         }
     }
@@ -114,11 +121,19 @@ final class CrossReferences {
             while (m.find()) {
                 String rawTarget = m.group(1).trim();
                 if (rawTarget.isEmpty()) continue;
-                int homograph = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
-                JSONObject target = resolveStrict(rawTarget, homograph, "", currentEntryId, null, false, entries);
+                int homograph = homograph(m.group(2));
+                // Never absorb the source's next sense (参见 … ②下一义).
+                Matcher q = SEE_SENSE.matcher(definition).region(m.end(), definition.length());
+                boolean qualified = q.lookingAt();
+                String numbers = qualified ? marks(q.group(2)) : "";
+                String pos = qualified && q.group(1) != null ? q.group(1) : "";
+                JSONObject target = resolveStrict(rawTarget, homograph, pos, numbers, currentEntryId, null, false, entries);
                 if (target == null) continue;
+                int end = qualified ? q.end() : m.end();
+                int[] focus = qualified && exactHead(target, rawTarget)
+                        ? SenseTargets.numbered(ReferenceDefinitions.text(target), pos, numbers) : null;
                 if (refs == null) refs = new ArrayList<>(4);
-                refs.add(new ResolvedRef(m.start(), m.end(), m.start(1), m.end(), target));
+                refs.add(new ResolvedRef(m.start(), end, m.start(1), end, target, focus));
             }
         }
 
@@ -127,8 +142,8 @@ final class CrossReferences {
             List<TongBlock> blocks = null;
             Matcher bm = TONG_BLOCK_PATTERN.matcher(definition);
             while (bm.find()) {
-                int innerStart = bm.group(1) != null ? bm.start(1) : bm.start(2);
-                String inner = bm.group(1) != null ? bm.group(1) : bm.group(2);
+                int innerStart = bm.start(1);
+                String inner = bm.group(1);
                 if (inner == null || inner.isEmpty()) continue;
                 if (blocks == null) blocks = new ArrayList<>(2);
                 blocks.add(new TongBlock(bm.start(), innerStart, inner));
@@ -145,23 +160,29 @@ final class CrossReferences {
                         String rawTarget = im.group(1).trim();
                         if (rawTarget.isEmpty()) continue;
                         int drawStart = block.innerStart + im.start(1);
-                        int drawEnd = block.innerStart + (im.group(2) != null ? im.end(2) : im.end(1));
-                        int homograph = im.group(2) != null ? Integer.parseInt(im.group(2)) : 0;
-                        String senseMark = im.group(3) != null ? im.group(3) : "";
-                        items.add(new TongItem(drawStart, drawEnd, rawTarget, homograph, senseMark));
+                        int drawEnd = block.innerStart + im.end();
+                        items.add(new TongItem(drawStart, drawEnd, rawTarget, homograph(im.group(2)),
+                                im.group(3) == null ? "" : im.group(3), marks(im.group(4))));
                     }
                     boolean singleItem = items.size() == 1;
                     boolean allowRefRescue = singleBlock && singleItem;
                     for (int i = 0; i < items.size(); i++) {
                         TongItem item = items.get(i);
                         JSONObject target = resolveStrict(
-                                item.rawTarget, item.homograph, item.senseMark, currentEntryId,
+                                item.rawTarget, item.homograph, item.pos, item.senseMark, currentEntryId,
                                 singleItem ? refHint : null, allowRefRescue, entries
                         );
                         if (target == null) continue;
                         int hitStart = singleItem ? block.blockStart + 1 : item.drawStart;
                         if (refs == null) refs = new ArrayList<>(4);
-                        refs.add(new ResolvedRef(hitStart, item.drawEnd, item.drawStart, item.drawEnd, target));
+                        int after = block.innerStart + block.inner.length() + 1;
+                        int next = bi+1 < blocks.size() ? blocks.get(bi+1).blockStart : definition.length();
+                        String excerpt = singleItem ? definition.substring(after, next).trim() : null;
+                        if (excerpt != null && (excerpt.isEmpty() || excerpt.equals("。"))) excerpt = null;
+                        int[] focus = exactHead(target, item.rawTarget)
+                                ? SenseTargets.synonym(currentEntry, target, item.rawTarget, item.homograph,
+                                        item.pos, item.senseMark, excerpt, singleBlock) : null;
+                        refs.add(new ResolvedRef(hitStart, item.drawEnd, item.drawStart, item.drawEnd, target, focus));
                     }
                 }
             }
@@ -169,7 +190,11 @@ final class CrossReferences {
         return refs == null ? Collections.emptyList() : refs;
     }
 
-    private static JSONObject resolveStrict(String rawTarget, int homograph, String senseMark, String currentEntryId,
+    private static boolean exactHead(JSONObject target, String head) {
+        return head.equals(target.optString("mongolian"));
+    }
+
+    private static JSONObject resolveStrict(String rawTarget, int homograph, String pos, String senseMark, String currentEntryId,
                                             LazyRefHint refHint, boolean allowRefRescue, List<JSONObject> entries) {
         List<JSONObject> rows = resolveCandidates(rawTarget, homograph, currentEntryId, entries);
         if (rows.size() == 1) return rows.get(0);
@@ -178,7 +203,7 @@ final class CrossReferences {
                 JSONObject only = null;
                 int count = 0;
                 for (JSONObject r : rows) {
-                    if (ReferenceDefinitions.text(r).contains(senseMark)) {
+                    if (SenseTargets.numbered(ReferenceDefinitions.text(r), pos, senseMark) != null) {
                         only = r;
                         if (++count > 1) break;
                     }
@@ -209,7 +234,9 @@ final class CrossReferences {
             return null;
         }
         // Zero text matches: only rescue via explicit compiled reference-resolution target_id.
-        return (allowRefRescue && refHint != null) ? refHint.get() : null;
+        JSONObject hint = allowRefRescue && refHint != null ? refHint.get() : null;
+        return hint != null && (homograph == 0 || hint.optString("transliteration").trim().endsWith("/" + homograph))
+                ? hint : null;
     }
 
     private static JSONObject findById(String id, List<JSONObject> entries) {
@@ -242,13 +269,13 @@ final class CrossReferences {
         }
         if (filtered.isEmpty()) return Collections.emptyList();
 
-        if (homograph > 0 && filtered.size() > 1) {
+        if (homograph > 0) {
             String suffix = "/" + homograph;
             List<JSONObject> exactHom = new ArrayList<>(2);
             for (JSONObject r : filtered) {
                 if (r.optString("transliteration").trim().endsWith(suffix)) exactHom.add(r);
             }
-            if (!exactHom.isEmpty()) return exactHom;
+            return exactHom;
         }
         return filtered;
     }

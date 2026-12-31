@@ -3,6 +3,7 @@ package org.example.mongoldictionary;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -66,20 +67,89 @@ final class DefinitionLayoutChecks {
         }
     }
 
+    // Column boxes can line up even when their visible ink does not.
+    private static float inkCenter(Bitmap image, VerticalTextView.Piece piece) {
+        int left = image.getWidth(), right = -1;
+        int bottom = Math.min(image.getHeight(), (int)(piece.y + piece.advance));
+        for (int y = (int)Math.ceil(piece.y); y < bottom; y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (Color.alpha(image.getPixel(x, y)) < 80) continue;
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+            }
+        }
+        check(right >= left, "Missing ink for " + piece.text);
+        return (left + right) * .5f;
+    }
+
+    private static void checkMarkAxis(Context context) {
+        for (int size : new int[]{15, 19, 24}) {
+            for (String mark : new String[]{"?", "！"}) {
+                VerticalTextView view = new VerticalTextView(context, "\u180A\u180A\u180A" + mark, size, 128, true);
+                view.measure(0, 0);
+                view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+                Bitmap image = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+                view.draw(new Canvas(image));
+                float spine = inkCenter(image, view.pieces.get(0));
+                float center = inkCenter(image, find(view, mark));
+                image.recycle();
+                check(Math.abs(spine - center) <= 1.5f,
+                        "Off-axis " + mark + " at " + size + "sp: " + spine + " vs " + center);
+            }
+        }
+    }
+
     static void run(Context context) {
+        checkMarkAxis(context);
         checkHighlights(context);
         for (int h : new int[]{120, 480}) {
             checkSenses(new VerticalTextView(context, "〔名〕〈史〉①甲 ②乙 ③丙 ◇例句 ④丁。", 19, h, true));
         }
-        String mix = "啊! 吗? ᠡ！ ᠲᠠ \u200dᠤᠤ? (本段:16b) [ʊː] 1.2";
-        String glyphs = "啊！ 吗？ ᠡ! ᠲᠠ \u200dᠤᠤ? (本段:16b) [ʊː] 1.2";
+        String exampleWord = "ᠲᠤᠩᠭᠠᠯᠠᠭ\u202fᠤᠤ";
+        String mix = "啊! 吗? ᠡ！ ᠲᠠ \u200dᠤᠤ? (本段:16b) [ʊː] 1.2 OK? Go!";
+        String glyphs = "啊！ 吗？ ᠡ！ ᠲᠠ \u200dᠤᠤ？ (本段:16b) [ʊː] 1.2 OK? Go!";
         check(VerticalTextView.definitionSymbols(mix).equals(glyphs), "mixed punctuation");
+        check(VerticalTextView.definitionSymbols(glyphs) == glyphs, "unchanged text allocated");
         VerticalTextView mixed = new VerticalTextView(context, mix, 20, 280, true);
-        check(!find(mixed, "!").sideways && find(mixed, "ᠡ！").sideways, "language orientation");
-        check(find(mixed, "\u200dᠤᠤ?").sideways, "Mongolian question");
+        check(find(mixed, "\u200dᠤᠤ").sideways && !find(mixed, "！").sideways, "language orientation");
         check(find(mixed, "[ʊː]").sideways && find(mixed, "1.2").sideways, "IPA and decimal");
         VerticalTextRange full = new VerticalTextRange(mixed);
         check(full.select(0, mix.length()) && mix.equals(full.selected()), "unmodified mixed copy");
+        for (int h : new int[]{88, 156, 350}) {
+            for (String pair : new String[]{"?？", "!！"}) {
+                String upright = pair.substring(1);
+                VerticalTextView.Piece first = null;
+                for (int i = 0; i < pair.length(); i++) {
+                    String mark = pair.substring(i, i + 1);
+                    String source = "玉体：ᠯᠠᠭᠱᠠᠨ " + exampleWord + mark + " 贵体安康否" + upright;
+                    VerticalTextView view = new VerticalTextView(context, source, 19, h, true);
+                    VerticalTextView.Piece last = find(view, exampleWord);
+                    VerticalTextView.Piece end = find(view, mark);
+                    check(last.sideways && !end.sideways && end.layout == null && upright.equals(end.display),
+                            "Mongolian sentence mark orientation");
+                    check(end.start == source.indexOf(mark) && sameColumn(last, end), "detached sentence mark");
+                    if (first == null) first = end;
+                    check(end.advance == first.advance && end.drawDx == first.drawDx && end.drawDy == first.drawDy
+                            && end.x == first.x && end.y == first.y, "sentence mark metrics");
+                    String baiti = pair.substring(0, 1);
+                    check(baiti.equals(end.mongolianMark), "wrong Mongolian font glyph");
+                    VerticalTextView.Piece chinese = view.pieces.get(view.pieces.size() - 1);
+                    check(chinese.mongolianMark == null && !chinese.sideways && upright.equals(chinese.display),
+                            "Chinese mark should retain the CJK font");
+                    String list = HomeScreen.formatListDefinition(source);
+                    check(list.contains(exampleWord + baiti) && list.endsWith(upright), "list punctuation");
+                    android.text.Spanned styled = (android.text.Spanned) DictionaryFont.apply(context, list);
+                    int at = list.indexOf(baiti);
+                    android.text.TextPaint probe = new android.text.TextPaint();
+                    for (android.text.style.MetricAffectingSpan span : styled.getSpans(at, at + 1,
+                            android.text.style.MetricAffectingSpan.class)) span.updateMeasureState(probe);
+                    check(probe.getTypeface() == DictionaryFont.get(context), "preview missing Baiti");
+                    VerticalTextRange range = new VerticalTextRange(view);
+                    check(range.select(last.start, end.start + 1) && (exampleWord + mark).equals(range.selected()),
+                            "copy original question or exclamation");
+                }
+            }
+        }
         String word = "ᠮᠠᠯ";
         String example = "ᠮᠣᠷᠢᠨ\u202fᠤ";
         for (int h : new int[]{88, 156, 350}) {

@@ -6,7 +6,21 @@ def voice = new groovy.json.JsonSlurper().parse(rootProject.file('data/voice-v1.
 def voice2 = new groovy.json.JsonSlurper().parse(rootProject.file('data/voice-v2.json'))
 if (lite) layout.buildDirectory.set(file('build/lite'))
 
+// Only the instrumentation APK needs the independent catalog baseline.
+def catalogChecks = tasks.register('catalogChecks', Exec) {
+    def dest = layout.buildDirectory.dir('catalog-checks').get().asFile
+    workingDir rootProject.projectDir
+    inputs.files(rootProject.file('tools/restore_data.py'), rootProject.file('data/manifest.json'),
+            file('src/main/assets/dictionary.db'), file('src/main/assets/dictionary-db-version.txt'),
+            file('src/main/assets/import-compat.json'))
+    outputs.dir(dest)
+    commandLine pythonCmd, '-B', 'tools/restore_data.py', '--check', '--test-stats', new File(dest, 'catalog-counts.json')
+}
+
+tasks.matching { it.name == 'mergeDebugAndroidTestAssets' }.configureEach { dependsOn catalogChecks }
+
 android {
+    sourceSets.androidTest.assets.srcDir(layout.buildDirectory.dir('catalog-checks'))
     buildFeatures { buildConfig true }
     sourceSets.main.assets.srcDirs = [lite ? 'build/lite-assets' : 'build/full-assets']
     namespace 'org.example.mongoldictionary'
