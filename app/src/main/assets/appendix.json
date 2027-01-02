@@ -654,6 +654,11 @@
       "tag": "〔拟〕",
       "zh": "摹拟词",
       "en": "Onomatopoeia / ideophone"
+    },
+    {
+      "tag": "〔后缀〕",
+      "zh": "后缀",
+      "en": "Suffix"
     }
   ],
   "register": [
@@ -721,6 +726,11 @@
       "tag": "〈尊〉",
       "zh": "尊称、敬词",
       "en": "Honorific"
+    },
+    {
+      "tag": "〈贬〉",
+      "zh": "贬义",
+      "en": "Derogatory / pejorative"
     },
     {
       "tag": "〈蒙古国〉",
@@ -791,8 +801,8 @@
     },
     {
       "tag": "〈地〉",
-      "zh": "地质、地理",
-      "en": "Geology & geography"
+      "zh": "地质、矿物、地理",
+      "en": "Geology, mineralogy & geography"
     },
     {
       "tag": "〈语〉",
@@ -893,6 +903,16 @@
       "tag": "〈机〉",
       "zh": "机械",
       "en": "Machinery"
+    },
+    {
+      "tag": "〈电〉",
+      "zh": "电力、电子",
+      "en": "Electrical & electronics"
+    },
+    {
+      "tag": "〈网〉",
+      "zh": "网络、互联网",
+      "en": "Internet & networking"
     }
   ],
   "locatives": [
